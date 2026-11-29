@@ -11,14 +11,14 @@ const BUILD = String(Date.now());
 // v/<Prüfsumme>/assets/… (src/assetVersions.js), und diese Adressen darf der Browser für immer behalten (netlify.toml):
 // beim nächsten Start fragt er nicht mehr bei jeder Datei einzeln nach, ob sie noch aktuell ist (auf dem Tablet über
 // 500 Nachfragen, eine halbe Minute Laden). Ändert sich eine Datei, ändert sich ihre Prüfsumme und damit die Adresse.
-// (Die Ordner scenario-assets* sind nur Vorlagen und werden nicht geladen.)
+// (Vorlagen und nicht mehr benutzte Bilder liegen in asset-archive/, nicht im Spiel.)
 function assetVersions() {
   const out = {};
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
-        if (!e.name.startsWith('scenario-assets')) walk(p);
+        walk(p);
       } else out[path.relative('public', p).split(path.sep).join('/')] = crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex').slice(0, 10);
     }
   };

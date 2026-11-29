@@ -128,6 +128,7 @@ async function record(req, store) {
     if (Number.isFinite(step) && step >= 0) s.step = Math.max(s.step ?? 0, Math.min(step, 99));
     const tut = Math.round(Number(msg.tut));
     if (Number.isFinite(tut) && tut > 0 && tut < 100) s.tut = tut;
+    if (typeof msg.error === 'string' && !s.error) s.error = msg.error.slice(0, 300); // Fehler beim Laden (siehe sessionError)
     s.catches = merge(s.catches, msg.catches);
     s.events = merge(s.events, msg.events);
     s.promos = merge(s.promos, msg.promos);
@@ -206,14 +207,16 @@ async function show(req, store, secret, unread) {
     loaded: !!s.loaded,
     step: s.step ?? null,
     tut: s.tut ?? null,
+    error: s.error ?? null, // Fehler beim Laden (Meldung der Fehlertafel)
   }));
+  const progressText = (r) => (r.error ? `${stepName(r)} · Fehler: ${r.error.replace(/[;\n]/g, ',')}` : stepName(r)); // (; trennt die Spalten im CSV)
   const loadText = (r) => (r.load == null ? '–' : r.loaded ? `${r.load} s` : `abgebrochen nach ${r.load} s`);
 
   if (url.searchParams.get('format') === 'csv') {
     const list = (map, name = (k) => k) => sorted(map).map(([k, n]) => `${name(k)} ${n}`).join(', ');
     const lines = [
       'Datum;Uhrzeit;Gerät;Sprache;Art;Spieldauer (Minuten);Laden;Fortschritt;Gefangen;Events;Tafeln;Expeditions-Maps;Expeditions-Karten;Kisten;Tierpark;Trophäen',
-      ...rows.map((r) => [r.day, r.time, r.device, r.lang, r.kind, (r.seconds / 60).toFixed(1).replace('.', ','), loadText(r), stepName(r), list(r.catches), list(r.events), list(r.promos), list(r.exp, (k) => EXP_BIOMES[k] ?? k), list(r.cards, cardName), list(r.chests, cardName), list(r.park, (k) => PARK[k] ?? k), list(r.trophies)].join(';')),
+      ...rows.map((r) => [r.day, r.time, r.device, r.lang, r.kind, (r.seconds / 60).toFixed(1).replace('.', ','), loadText(r), progressText(r), list(r.catches), list(r.events), list(r.promos), list(r.exp, (k) => EXP_BIOMES[k] ?? k), list(r.cards, cardName), list(r.chests, cardName), list(r.park, (k) => PARK[k] ?? k), list(r.trophies)].join(';')),
     ];
     return new Response('﻿' + lines.join('\r\n'), {
       headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="spielrunden.csv"' },
@@ -259,6 +262,7 @@ async function show(req, store, secret, unread) {
   .pic { width: 24px; height: 24px; object-fit: contain; }
   .animal { display: inline-block; background-repeat: no-repeat; }
   .none { color: #8a7a6a; }
+  td.err { color: #c0392b; max-width: 340px; word-break: break-word; }
   a { color: #6b4224; }
   .filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
   .filter a { padding: 4px 12px; border-radius: 14px; background: #fff8e6; text-decoration: none; }
@@ -295,7 +299,7 @@ async function show(req, store, secret, unread) {
 <div class="box">${tags(trophiesGot, trophyTag)}</div>
 <h2>Runden</h2>
 <div class="wrap"><table><tr><th>Datum</th><th>Uhrzeit</th><th>Gerät</th><th>Sprache</th><th>Art</th><th>Spieldauer</th><th>Laden</th><th>Fortschritt</th><th>Gefangen</th><th>Events</th><th>Tafeln</th><th>Expeditions-Maps</th><th>Expeditions-Karten</th><th>Kisten</th><th>Tierpark</th><th>Trophäen</th></tr>
-${rows.map((r) => `<tr${r.kind === KINDS.test ? ' class="test"' : ''}><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.device)}</td><td>${esc(r.lang)}</td><td>${esc(r.kind)}</td><td class="num">${minutes(r.seconds)}</td><td>${esc(loadText(r))}</td><td>${esc(stepName(r))}</td><td class="tags">${tags(r.catches, catchTag)}</td><td class="tags">${tags(r.events, eventTag)}</td><td class="tags">${tags(r.promos, promoTag)}</td><td class="tags">${tags(r.exp, expTag)}</td><td class="tags">${tags(r.cards, cardTag)}</td><td class="tags">${tags(r.chests, cardTag)}</td><td class="tags">${tags(r.park, parkTag)}</td><td class="tags">${tags(r.trophies, trophyTag)}</td></tr>`).join('\n')}
+${rows.map((r) => `<tr${r.kind === KINDS.test ? ' class="test"' : ''}><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.device)}</td><td>${esc(r.lang)}</td><td>${esc(r.kind)}</td><td class="num">${minutes(r.seconds)}</td><td>${esc(loadText(r))}</td><td${r.error ? ' class="err"' : ''}>${esc(progressText(r))}</td><td class="tags">${tags(r.catches, catchTag)}</td><td class="tags">${tags(r.events, eventTag)}</td><td class="tags">${tags(r.promos, promoTag)}</td><td class="tags">${tags(r.exp, expTag)}</td><td class="tags">${tags(r.cards, cardTag)}</td><td class="tags">${tags(r.chests, cardTag)}</td><td class="tags">${tags(r.park, parkTag)}</td><td class="tags">${tags(r.trophies, trophyTag)}</td></tr>`).join('\n')}
 </table></div></body></html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }

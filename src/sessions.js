@@ -55,7 +55,7 @@ function progress() {
 function update(beacon) {
   if (!session) return;
   const load = Math.round(((session.loadedAt ?? Date.now()) - session.startedAt) / 1000);
-  send({ type: 'update', id: session.id, seconds: Math.round(played() / 1000), load, loaded: !!session.loadedAt, step: progress(), tut: TUTORIAL_VERSION, catches: session.catches, events: session.events, promos: session.promos, exp: session.exp, cards: session.cards, chests: session.chests, park: session.park, trophies: session.trophies }, beacon);
+  send({ type: 'update', id: session.id, seconds: Math.round(played() / 1000), load, loaded: !!session.loadedAt, step: progress(), ...(session.error ? { error: session.error } : {}), tut: TUTORIAL_VERSION, catches: session.catches, events: session.events, promos: session.promos, exp: session.exp, cards: session.cards, chests: session.chests, park: session.park, trophies: session.trophies }, beacon);
 }
 
 function count(map, key) {
@@ -102,6 +102,14 @@ export function countPark(key) {
 // Trophäe erreicht (Id wie in src/world/trophies.js)
 export function countTrophy(id) {
   if (session) count(session.trophies, id);
+}
+
+// beim Laden ging etwas schief (Fehlertafel, siehe ui/loading.js): die Meldung gleich mitschicken (nur die erste), damit
+// die Liste der Spielrunden zeigt, woran es lag
+export function sessionError(message) {
+  if (!session || session.error) return;
+  session.error = String(message).slice(0, 300);
+  update(false);
 }
 
 // neue Runde vom Startbildschirm aus; kind: 'continue', 'new' oder 'test'. Die Spieldauer läuft erst ab sessionLoaded

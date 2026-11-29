@@ -6,6 +6,7 @@ import { setupUpdateCheck } from './update.js';
 import { setupSessions } from './sessions.js';
 import { setupMailbox } from './ui/mailbox.js';
 import { setupLoadingErrors } from './ui/loading.js';
+import { setupAutosave } from './save.js';
 import { setupScrollbars } from './ui/scrollbar.js';
 import { gpu, watchGpuTextures } from './gpuTextures.js';
 import { game as gameState } from './state.js';
@@ -22,6 +23,7 @@ setupUpdateCheck();
 setupSessions();
 setupScrollbars(); // dicker Scrollbalken an allen Tafeln (auf dem Handy sonst unsichtbar)
 setupLoadingErrors(); // statt ewig zu laden: Fehler zeigen und Ausweg anbieten
+setupAutosave(); // alle 5 Minuten und wenn die Seite in den Hintergrund geht (Tab zu, Tablet weggewischt)
 
 // in der vollen Auflösung des Displays zeichnen (sonst vergrößert der Browser das Bild und es wird unscharf);
 // höchstens doppelt, damit das Tablet nicht zu viele Pixel malen muss

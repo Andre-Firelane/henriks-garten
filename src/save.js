@@ -14,7 +14,9 @@ const KEY = 'henrik-spiel-save';
 const VERSION = 1;
 const AUTOSAVE_EVERY = 5 * 60 * 1000;
 
-export const save = { testMode: false, lastSaved: null };
+// broken: beim Laden ging etwas schief (Fehlertafel, siehe ui/loading.js) – dann nie mehr speichern, sonst überschreibt
+// der halb aufgebaute Stand den echten (die Tafel lädt die Seite ohnehin neu)
+export const save = { testMode: false, lastSaved: null, broken: false };
 
 // Die Szene trägt hier ein, wie sie ihren Stand ablegt (gibt false zurück, wenn gerade nicht gespeichert werden kann)
 export const saveHandlers = { snapshot: null };
@@ -34,7 +36,7 @@ export function hasSave() {
 
 // level: in welchem Level es beim Laden weitergeht
 export function writeSave(level) {
-  if (save.testMode) return false;
+  if (save.testMode || save.broken) return false;
   try {
     const now = Date.now();
     localStorage.setItem(KEY, JSON.stringify({ version: VERSION, savedAt: now, level, game }));
@@ -427,7 +429,7 @@ function migrateSpiders() {
 }
 
 export function saveNow() {
-  return !save.testMode && !!saveHandlers.snapshot?.();
+  return !save.testMode && !save.broken && !!saveHandlers.snapshot?.();
 }
 
 export function setupAutosave() {

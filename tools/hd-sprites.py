@@ -9,10 +9,11 @@ from collections import deque
 ROOT = sys.argv[1]
 F = 4
 A = os.path.join(ROOT, 'public/assets')
+V = os.path.join(ROOT, 'asset-archive/assets')  # Vorlagen (scenario-assets*): liegen nicht im Spiel, nur hier
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(A, 'hd')
-WALD = os.path.join(A, 'scenario-assets')
-WIESE = os.path.join(A, 'scenario-assets-wiese')
-PARK = os.path.join(A, 'scenario-assets-tierpark')  # + 1, 2, ... (Lieferungen)
+WALD = os.path.join(V, 'scenario-assets')
+WIESE = os.path.join(V, 'scenario-assets-wiese')
+PARK = os.path.join(V, 'scenario-assets-tierpark')  # + 1, 2, ... (Lieferungen)
 OLD = {'forest': os.path.join(ROOT, 'Wald-Sprites'), 'meadow': os.path.join(ROOT, 'Wiese-Sprites'), 'park': os.path.join(ROOT, 'Tierpark-Sprites'),
        'savanna': os.path.join(ROOT, 'Savanne-Sprites'), 'asia': os.path.join(ROOT, 'Bambuswald-Sprites'),
        'reef': os.path.join(ROOT, 'Riff-Sprites'), 'jungle': os.path.join(ROOT, 'Dschungel-Sprites'),
@@ -23,12 +24,12 @@ wald = lambda n: f'{WALD}/Wald_neu-{n}.png'
 wiese = lambda n: f'{WIESE}/Wald_neu{"" if n == 0 else f"-{n}"}.png'
 park = lambda n, batch=1: f'{PARK}{batch}/Wald_neu{"" if n == 0 else f"-{n}"}.png'
 park2 = lambda n: park(n, 2)
-sav = lambda n: f'{A}/scenario-assets-savanne/Wald_neu{"" if n == 0 else f"-{n}"}.png'
-bam = lambda n: f'{A}/scenario-assets-bambus/Wald_neu{"" if n == 0 else f"-{n}"}.png'
-riff = lambda n: f'{A}/scenario-assets-riff/Wald_neu{"" if n == 0 else f"-{n}"}.png'
-dsch = lambda n: f'{A}/scenario-assets-dschungel/Wald_neu{"" if n == 0 else f"-{n}"}.png'
-aqua = lambda n: f'{A}/scenario-assets-Aquarium/Wald_neu{"" if n == 0 else f"-{n}"}.png'
-rept = lambda n: f'{A}/scenario-assets-reptilienhaus/Wald_neu{"" if n == 0 else f"-{n}"}.png'
+sav = lambda n: f'{V}/scenario-assets-savanne/Wald_neu{"" if n == 0 else f"-{n}"}.png'
+bam = lambda n: f'{V}/scenario-assets-bambus/Wald_neu{"" if n == 0 else f"-{n}"}.png'
+riff = lambda n: f'{V}/scenario-assets-riff/Wald_neu{"" if n == 0 else f"-{n}"}.png'
+dsch = lambda n: f'{V}/scenario-assets-dschungel/Wald_neu{"" if n == 0 else f"-{n}"}.png'
+aqua = lambda n: f'{V}/scenario-assets-Aquarium/Wald_neu{"" if n == 0 else f"-{n}"}.png'
+rept = lambda n: f'{V}/scenario-assets-reptilienhaus/Wald_neu{"" if n == 0 else f"-{n}"}.png'
 
 # Boden-Kacheln: Gruppen bekommen denselben mittleren Farbton
 TILES = [
@@ -580,7 +581,7 @@ for k, n in {'aq_bench': 0, 'aq_lamp': 2, 'aq_statue': 4, 'coral': 5}.items():
     place(crop(dehalo(Image.open(aqua(n)).convert('RGBA'))), old(k), shadow=None, solid=200).save(f'{OUT}/{k}.png')
 # Seegras und Schatzkiste im Becken (eigene Lieferung): der dunkle Schein um die Figur fällt weg
 for k, name in {'seaweed': 'Seegras', 'tank_chest': 'Kiste'}.items():
-    new = np.asarray(Image.open(f'{A}/scenario-assets-Aquarium/{name}.png').convert('RGBA')).copy()
+    new = np.asarray(Image.open(f'{V}/scenario-assets-Aquarium/{name}.png').convert('RGBA')).copy()
     new[new[..., 3] < 200] = 0
     place(crop(Image.fromarray(new, 'RGBA')), old(k), shadow=None, solid=200).save(f'{OUT}/{k}.png')
 
