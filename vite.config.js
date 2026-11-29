@@ -52,6 +52,26 @@ function diagMiddleware(req, res) {
   });
 }
 
+// Postfach (netlify/functions/mail) für den lokalen Server: dieselbe Logik, die Nachrichten liegen nur im Speicher (weg nach
+// dem Neustart). Die Seite zum Antworten: /api/mail?key=local
+const mailMemory = new Map();
+const mailStore = {
+  get: async (k) => (mailMemory.has(k) ? JSON.parse(mailMemory.get(k)) : null),
+  setJSON: async (k, v) => void mailMemory.set(k, JSON.stringify(v)),
+  list: async () => ({ blobs: [...mailMemory.keys()].map((key) => ({ key })) }),
+  delete: async (k) => void mailMemory.delete(k),
+};
+async function mailMiddleware(req, res) {
+  const { handle } = await import('./netlify/functions/mail/handle.mjs');
+  let body = '';
+  for await (const c of req) body += c;
+  const request = new Request(new URL(req.originalUrl ?? req.url, `http://${req.headers.host}`), { method: req.method, headers: { 'Content-Type': req.headers['content-type'] ?? '' }, body: req.method === 'POST' ? body : undefined });
+  const response = await handle(request, mailStore, 'local');
+  res.statusCode = response.status;
+  response.headers.forEach((v, k) => res.setHeader(k, v));
+  res.end(await response.text());
+}
+
 export default defineConfig(({ command }) => ({
   define: { __BUILD__: JSON.stringify(BUILD), __ASSET_VERSIONS__: command === 'build' ? JSON.stringify(assetVersions()) : 'null' },
   plugins: [
@@ -79,10 +99,12 @@ export default defineConfig(({ command }) => ({
       name: 'diag',
       configureServer(server) {
         server.middlewares.use('/__diag', diagMiddleware);
+        server.middlewares.use('/api/mail', mailMiddleware);
         server.middlewares.use(versionMiddleware);
       },
       configurePreviewServer(server) {
         server.middlewares.use('/__diag', diagMiddleware);
+        server.middlewares.use('/api/mail', mailMiddleware);
         server.middlewares.use(versionMiddleware);
       },
     },

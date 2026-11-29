@@ -1076,6 +1076,24 @@
       #start.asking .start-ask { display: flex; }
       #start.asking [data-act="new"] { display: none; }
       .menu-saved { margin: 2px 0 0; font-size: 14px; color: #6b4224; }
+      /* Postfach im Menü (src/ui/mailbox.js): Nachricht an den Entwickler, darüber das bisherige Gespräch */
+      .menu-box .mail-btn { position: relative; }
+      .menu-box .mail-btn.new::after, #btn-menu.new::after {
+        content: ""; position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border-radius: 50%;
+        background: #e8483f; border: 2px solid #fff; animation: book-new 1.2s ease-in-out infinite;
+      }
+      .menu-box.mail-box { width: min(520px, 94vw); gap: 8px; }
+      .mail-intro { margin: 0; font-size: 15px; }
+      .mail-hint { margin: -4px 0 0; font-size: 12px; color: #6b4224; }
+      .mail-list { display: flex; flex-direction: column; gap: 6px; width: 100%; max-height: 34vh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+      .mail-list:empty { display: none; }
+      .mail-msg { max-width: 85%; padding: 6px 10px; border-radius: 10px; text-align: left; font-size: 14px; line-height: 1.35; word-wrap: break-word; background: #fff8e6; align-self: flex-end; }
+      .mail-msg.dev { align-self: flex-start; background: #d8ecc4; }
+      .mail-who { font-size: 11px; color: #8a7a6a; }
+      .mail-text {
+        width: 100%; box-sizing: border-box; resize: none; padding: 8px 10px; font: 16px/1.35 "Trebuchet MS", Arial, sans-serif; color: #2b1d14;
+        background: #fff8e6; border: 2px solid #a8743f; border-radius: 8px; user-select: text; -webkit-user-select: text; touch-action: auto;
+      }
       /* Sprachwahl unten auf dem Startbildschirm */
       .start-lang { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
       /* Impressum: kleiner, unauffälliger Link neben den Sprachknöpfen; klappt die Angaben darunter auf */
@@ -1085,6 +1103,18 @@
       }
       .imprint-link:hover { color: #3a2414; }
       .start-imprint { display: none; font-size: 12px; line-height: 1.4; color: #6b4224; }
+      /* Postfach-Link unter den Sprachknöpfen (src/ui/startScreen.js); roter Punkt: neue Antwort */
+      .mail-link {
+        position: relative; margin: 6px 0 4px; padding: 4px 8px; border: none; background: none; cursor: pointer;
+        font: 13px "Trebuchet MS", Arial, sans-serif; color: #6b4224; text-decoration: underline;
+      }
+      .mail-link:hover { color: #3a2414; }
+      .mail-link.new { font-weight: bold; }
+      .mail-link.new::after {
+        content: ""; position: absolute; top: -4px; right: -10px; width: 10px; height: 10px; border-radius: 50%;
+        background: #e8483f; border: 2px solid #fff; animation: book-new 1.2s ease-in-out infinite;
+      }
+      #menu.over-start { z-index: 31; } /* Postfach vom Startbildschirm aus: darüber */
       .start-imprint a { color: inherit; }
       #start.imprint .start-imprint { display: block; }
       /* niedrige Bildschirme (Handy quer): Startbildschirm kompakter, damit alles ins Bild passt */
@@ -1094,6 +1124,9 @@
         .menu-logo { max-height: 70px; width: auto; }
         .menu-box { gap: 6px; padding: 10px 16px 10px; }
         .menu-box .start-btn { padding: 5px 10px; font-size: 17px; }
+        .mail-box.talk .mail-intro { display: none; } /* Postfach: Platz fürs Gespräch, wenn es schon eins gibt */
+        .mail-list { max-height: 30vh; }
+        .mail-text { height: 64px; }
         .start-box .start-btn { padding: 5px 10px; font-size: 17px; }
         .start-box .start-btn.test { font-size: 15px; }
       }

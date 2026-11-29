@@ -4,6 +4,7 @@ import GardenScene from './scenes/GardenScene.js';
 import { setupTouchControls } from './ui/touch.js';
 import { setupUpdateCheck } from './update.js';
 import { setupSessions } from './sessions.js';
+import { setupMailbox } from './ui/mailbox.js';
 import { setupLoadingErrors } from './ui/loading.js';
 import { setupScrollbars } from './ui/scrollbar.js';
 import { gpu, watchGpuTextures } from './gpuTextures.js';
@@ -16,6 +17,7 @@ import { LEVEL_ID } from './world/map.js';
 
 versionLoaderUrls(); // Bilder und Töne über gestempelte Adressen laden (dürfen im Browser bleiben, siehe assetVersions.js)
 setupTouchControls();
+setupMailbox(); // Postfach: kam eine Antwort vom Entwickler? (roter Punkt am Menü-Knopf)
 setupUpdateCheck();
 setupSessions();
 setupScrollbars(); // dicker Scrollbalken an allen Tafeln (auf dem Handy sonst unsichtbar)

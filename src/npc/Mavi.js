@@ -26,6 +26,7 @@ const SPOT_SEARCH = 5; // so weit (Kacheln) sucht sie um ihren Platz herum eine 
 const ARROW_GAP = 4; // Abstand des Pfeils über dem Ziel
 const WAVE_EVERY = [3, 6]; // Sekunden zwischen zweimal Winken (wenn man als Nächstes mit ihr sprechen soll)
 const VISITORS_AT_PEN = 2; // so viele Besucher stehen bei der Besucher-Aufgabe am Gehege
+const GOAT_THANKS = 1200; // so lange nach dem Einzug der Ziege bedankt sie sich
 const SETTLE = 1200; // so lange nach dem Aufbau des Gebiets fängt sie noch nicht von selbst an (die Kamera blendet ein)
 
 // Aufgaben, die im Tierpark erledigt werden (egal, in welchem Abschnitt Mavi steht)
@@ -175,6 +176,7 @@ export default class Mavi {
     if (this.checkTimer <= 0) {
       this.checkTimer = CHECK_EVERY;
       this.check();
+      if (activeStep()?.id === 'welcome') this.updateArrow(); // Ziege: der Pfeil wechselt vom Tier zum Streichelzoo
       // Besucher-Aufgabe: am Gehege, an dem Mavi steht, schauen immer ein paar Besucher zu
       const sign = activeStep()?.id === 'visitors' && LEVEL_ID === 'park' && this.scene.sheepSign();
       if (sign) for (let i = 0; i < VISITORS_AT_PEN; i++) this.scene.visitors?.ensureAt(sign.enclosure, i + 1);
@@ -214,6 +216,7 @@ export default class Mavi {
       }
       return this.speak(step.intro, () => {
         game.story.heard = true;
+        if (step.id === 'welcome') this.scene.time.delayedCall(250, () => !this.scene.leaving && showWalkHint()); // erste Aufgabe: zeigen, wie man läuft
         if (step.talk && (!step.done || stepDone(step))) this.complete();
         else this.check();
         this.updateArrow();
@@ -251,9 +254,14 @@ export default class Mavi {
     this.scene.updateQuestCard();
     saveNow();
     this.pending = [...(heard || s.talk ? [] : s.already ?? []), ...(s.outro ?? [])];
-    this.walkHint = s.id === 'welcome'; // nach der Begrüßung: zeigen, wie man läuft
     // ist sie zu sehen, aber nicht gleich neben einem: ihr Satz wartet, bis man
-    // bei ihr ist (sie winkt so lange); sonst sagt sie ihn gleich (ist sie nicht zu sehen: am Rand)
+    // bei ihr ist (sie winkt so lange); sonst sagt sie ihn gleich (ist sie nicht zu sehen: am Rand).
+    // Die Ziege (erste Aufgabe): gleich danken, nach einem Augenblick (erst zieht die Ziege ein) – nicht extra zurücklaufen
+    if (s.id === 'welcome') {
+      this.updateArrow();
+      this.scene.time.delayedCall(GOAT_THANKS, () => !this.scene.leaving && this.pending && !isSpeaking() && this.sayOutro());
+      return;
+    }
     if (this.sprite && this.pending.length && this.onScreen() && this.distance() >= TALK_DIST * 2) return this.updateArrow();
     this.sayOutro();
   }
@@ -263,10 +271,6 @@ export default class Mavi {
     const lines = this.pending ?? [];
     this.pending = null;
     this.speak(lines, () => {
-      if (this.walkHint) {
-        this.walkHint = false;
-        this.scene.time.delayedCall(250, () => !this.scene.leaving && showWalkHint());
-      }
       this.place();
       this.updateArrow();
       this.scene.time.delayedCall(600, () => this.check());
@@ -294,6 +298,12 @@ export default class Mavi {
       if (this.hasNews()) target = { x: this.sprite.x, y: this.sprite.y - this.sprite.displayHeight * this.sprite.originY - ARROW_GAP };
       else if (goal !== LEVEL_ID) target = this.carPoint();
       else if (this.needsNet(step)) target = this.scene.chestPoint(); // Wiesen-Aufgabe: zum Regal, dort liegt der Kescher
+      else if (step.id === 'welcome' && game.story.heard) {
+        // Ziege: erst über ihr, solange sie frei herumläuft; folgt sie, zeigt der Pfeil in den Streichelzoo
+        const goat = this.scene.storyGoat?.();
+        if (goat?.state === 'wild') follow = goat;
+        else if (goat?.state === 'following') target = this.scene.pettingPoint?.();
+      }
       else if (POINT[step.id] === 'build' && game.story.heard) {
         // Buden-Aufgabe: die Knöpfe zeigt die Bauen-Leiste (updateBuildHint); liegt die bestellte Bude in der Leiste, zeigt
         // der Pfeil auf einen guten Platz am Hauptweg

@@ -114,6 +114,7 @@ export function migrateStory() {
   game.catches = catches;
   if (seaCatches(game) > 0) game.story.flags.aquarium = true; // das Aquarium kennt man dann schon
   if (Object.keys(game.events).some((id) => id !== 'icecream')) game.story.flags.event = true;
+  game.story.flags.goatHome = true; // (die Ziege der ersten Aufgabe gab es damals nicht – nicht daran hängen bleiben)
   while (game.story.step < STEPS.length) {
     const s = activeStep();
     if (s.done && !stepDone(s)) break;

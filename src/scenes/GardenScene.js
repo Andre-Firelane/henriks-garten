@@ -725,6 +725,9 @@ const SHEEP_QUEST = 3; // so viele Schafe verlangt Mavis erste Aufgabe
 const TUT_SHEEP = 2; // bei Mavis Schaf-Aufgabe grasen auf der Wiese immer so viele Schafe ...
 const TUT_SHEEP_R = 360; // ... so nah am Auto ...
 const TUT_SHEEP_CHECK = 2; // ... nachgeschaut wird alle paar Sekunden
+const GOAT_SPOT = { tx: 27, ty: 23 }; // erste Aufgabe: hier grast die ausgebüxte Ziege (Wiese links vom Startplatz, weit weg vom Auto) …
+const GOAT_LEASH = 60; // … und bleibt in der Nähe (Pixel, wie leash bei den Zebras)
+const FIRST_VISITOR = 1.5; // … und so bald nach ihrer Rückkehr kommt ein Besucher (Sekunden)
 const PROMO_DELAY = 1200; // so lange nach der Ankunft im Tierpark, bis eine Tafel aufgeht (maybeShowPromo)
 let lastBookTab = 'animals'; // zuletzt offener Reiter im Tierbuch
 const visitorPics = {}; // Bilder der Besucher für den Aktionsknopf (siehe visitorPortrait)
@@ -1666,6 +1669,7 @@ export default class GardenScene extends Phaser.Scene {
     // Besucher im Tierpark (wie viele, hängt von den Tieren in den Gehegen ab)
     this.visitors = home ? new VisitorCrowd(this) : null; // auch im Aquarium und im Reptilienhaus (eigene Besucher)
     this.keeperFeeder = this.visitors ? new KeeperFeeder(this, this.visitors, NO_PEN_FEED) : null; // Tierpfleger füttern (nur in den Parkabschnitten)
+    this.ensureStoryGoat(false); // erste Aufgabe: die ausgebüxte Ziege (erst jetzt: die Mitläufer sind schon da)
     this.eventTimer = 0;
     this.eventBanner = document.getElementById('event-banner');
 
@@ -2991,6 +2995,7 @@ export default class GardenScene extends Phaser.Scene {
       this.tutSheepTimer = TUT_SHEEP_CHECK;
       this.ensureStorySheep(true);
       this.ensureStoryAnimals(true);
+      this.ensureStoryGoat(true);
     }
 
     this.spawnTimer -= dt;
@@ -3018,6 +3023,57 @@ export default class GardenScene extends Phaser.Scene {
       if (!spot) break;
       this.finishSpawn([this.createAnimal('sheep', spot.x, spot.y)], fadeIn);
     }
+  }
+
+  // Mavis erste Aufgabe (welcome in steps.js): eine Ziege ist aus dem Streichelzoo ausgebüxt und steht auf dem Vorplatz
+  // zwischen Startplatz und Streichelzoo. Sie bleibt, bis man sie zurückgebracht hat (keine Lebenszeit), und springt beim
+  // ersten Berühren noch einmal ein Stück weg (siehe Animal.dodge). Ohne seltene Fellfarbe. fadeIn: sanft einblenden
+  ensureStoryGoat(fadeIn) {
+    if (LEVEL_ID !== 'park' || activeId() !== 'welcome' || game.story.flags?.goatHome) return;
+    if (this.followers.some((a) => a.species === 'goat')) return;
+    const wild = this.animals.find((a) => a.species === 'goat' && a.state === 'wild');
+    const at = tileToWorld(GOAT_SPOT.tx, GOAT_SPOT.ty);
+    if (wild) {
+      wild.life = Infinity; // (nach dem Neuladen: dieselbe Ziege, nicht noch eine)
+      wild.leash = { x: at.x, y: at.y, r: GOAT_LEASH };
+      return;
+    }
+    const spot = this.freeSpotNear(at.x, at.y, 30);
+    if (!spot) return;
+    const goat = this.createAnimal('goat', spot.x, spot.y);
+    goat.life = Infinity;
+    goat.leash = { x: at.x, y: at.y, r: GOAT_LEASH };
+    goat.dodges = 1;
+    goat.faceX = -1; // schaut zum Startplatz
+    if (fadeIn) {
+      goat.sprite.setAlpha(0);
+      this.tweens.add({ targets: goat.sprite, alpha: 1, duration: 800 });
+    }
+  }
+
+  // die Ziege der ersten Aufgabe (frei oder schon hinter einem her), für Mavis Pfeil
+  storyGoat() {
+    return this.animals.find((a) => a.species === 'goat' && (a.state === 'wild' || a.state === 'following')) ?? null;
+  }
+
+  // Pfeil-Ziel: das Tor des Streichelzoos
+  pettingPoint() {
+    const e = ENCLOSURES.find((x) => x.petting && x.species?.includes('goat'));
+    const g = e?.gates?.[0];
+    if (!g) return null;
+    const p = tileToWorld(g.tx, g.ty + (e.gates.length > 1 ? 0.5 : 0));
+    return { x: p.x, y: p.y - 40 };
+  }
+
+  // ein Tier ist gerade in sein Gehege gezogen (Animal.enterPen): die Ziege der ersten Aufgabe ist zurück – gleich kommt
+  // ein erster Besucher (sonst dauert es mit einem einzigen Tier eine ganze Weile)
+  onEnterPen(animal) {
+    if (animal.species !== 'goat' || LEVEL_ID !== 'park' || activeId() !== 'welcome') return;
+    (game.story.flags ??= {}).goatHome = true;
+    if (!this.visitors) return;
+    this.visitors.updateScore();
+    this.visitors.arrivalTimer = Math.min(this.visitors.arrivalTimer, FIRST_VISITOR);
+    this.mavi?.check();
   }
 
   // Mavis Fang-Aufgaben (wild in steps.js): von jeder Art, die noch fehlt, sind im Gebiet der Aufgabe immer mindestens so
@@ -10394,7 +10450,14 @@ export default class GardenScene extends Phaser.Scene {
 
     // Wilde Tiere fangen, die der Spieler berührt oder mit einem Werkzeug erwischt
     for (const a of this.animals) {
-      if (a.canBeCaughtWith('touch') && Math.hypot(this.player.x - a.x, this.player.y - a.y) < CATCH_DIST) this.catchAnimal(a, 'touch');
+      if (a.canBeCaughtWith('touch') && Math.hypot(this.player.x - a.x, this.player.y - a.y) < CATCH_DIST) {
+        if (a.dodge(this.player)) {
+          if (!a.bleated && this.cache.audio.exists(`animal_${a.species}`)) this.sound.play(`animal_${a.species}`, { volume: 0.5 }); // Ausreißer: meckert und springt weg
+          a.bleated = true;
+          continue;
+        }
+        this.catchAnimal(a, 'touch');
+      }
     }
     if (this.tool) for (const a of this.tool.caughtBy(this.animals)) this.catchAnimal(a);
     // Angelfische sitzen im Eimer bei Henrik und zählen in der Reihe nicht mit

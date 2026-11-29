@@ -45,7 +45,7 @@ function send(body, beacon = false) {
 // eins mehr als die letzte: alle geschafft)
 // Fassung des Tutorials, zu der die Zahl in step gehört (die Liste der Spielrunden beschriftet ältere anders); bei jeder
 // Änderung an der Reihenfolge oder Zahl der Aufgaben in src/story/steps.js eins hochzählen, ebenso in handle.mjs
-const TUTORIAL_VERSION = 4;
+const TUTORIAL_VERSION = 5; // (5: die erste Aufgabe ist die ausgebüxte Ziege statt der Begrüßung)
 
 function progress() {
   if (!session.loadedAt) return 0;

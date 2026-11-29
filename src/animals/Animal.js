@@ -1309,6 +1309,8 @@ const SEAT_RING = [[-28, 10], [28, 10], [0, 18], [-28, -10], [28, -10], [-44, 2]
 const ZONE_PULL = 0.7; // so oft läuft ein Tier außerhalb seines Lieblingsorts dorthin zurück (sonst irgendwohin)
 export const FOLLOW_GAP = 34; // Abstand zwischen den Tieren auf der Spur des Spielers
 export const CATCH_DIST = 22; // so nah muss der Spieler ran, um es zu fangen
+const DODGE_TIME = 0.8; // Ausreißer: so lange springt es davon (Sekunden) …
+const DODGE_SPEED = 5; // … so viel schneller als sonst (etwa drei Kacheln weit)
 const FOOT_H = 3;
 // Die Füße stehen etwas unterhalb der Schattenmitte, sonst wirkt die Figur, als schwebe sie über dem Schatten
 export const SPRITE_SINK = 3;
@@ -1541,6 +1543,8 @@ export default class Animal {
         moving = this.move((dx / d) * step, (dy / d) * step);
       }
       if (!this.companion && this.arrivedHome()) this.enterPen(); // (der beste Freund bleibt bei Henrik)
+    } else if (this.dodgeTime > 0) {
+      moving = this.updateDodge(dt); // Ausreißer: springt gerade noch einmal davon (siehe dodge)
     } else if (this.petted) {
       this.petStill(); // Streichelzoo: ein Besucher streichelt es (siehe Visitor.js), es bleibt stehen
     } else if (this.feed) {
@@ -2077,6 +2081,28 @@ export default class Animal {
     this.shadow.setDepth(this.y - 0.5);
   }
 
+  // Ausreißer (die Ziege in Mavis erster Aufgabe, siehe ensureStoryGoat): beim ersten Berühren springt es noch einmal ein
+  // Stück davon, erst danach lässt es sich fangen. Gibt zurück, ob es ausgewichen ist (dann nicht fangen)
+  dodge(player) {
+    if (this.dodgeTime > 0) return true;
+    if (!this.dodges) return false;
+    this.dodges--;
+    this.dodgeTime = DODGE_TIME;
+    this.dodgeAway = Math.atan2(this.y - player.y, this.x - player.x);
+    this.grazing = false;
+    return true;
+  }
+
+  updateDodge(dt) {
+    this.dodgeTime -= dt;
+    const step = this.kind.speed * DODGE_SPEED * dt;
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+      const a = this.dodgeAway + turn;
+      if (this.move(Math.cos(a) * step, Math.sin(a) * step)) return true;
+    }
+    return false;
+  }
+
   // Scheue Tiere fliehen, wenn der Spieler zu nah kommt, und beruhigen sich erst mit etwas mehr Abstand
   shouldFlee(player) {
     if (this.state !== 'wild' || !this.kind.fleeDist) return false;
@@ -2185,6 +2211,7 @@ export default class Animal {
     this.state = 'penned';
     this.pickWander();
     this.popHeart();
+    this.scene.onEnterPen?.(this); // (erste Aufgabe: die Ziege ist zurück)
   }
 
   // Tierbaby (beim Event im Tierpark): dasselbe Bild, nur kleiner; wird nicht gespeichert und nicht gezählt

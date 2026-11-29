@@ -63,23 +63,27 @@ const cardName = (id) => cardInfo(id)[1];
 // Fortschritt (step, siehe progress in src/sessions.js): die Aufgabe in Mavis Geschichte (src/story/steps.js), danach fertig.
 // tut: Fassung des Tutorials (TUTORIAL_VERSION in sessions.js). Runden ohne tut stammen noch vom alten Mini-Tutorial mit den
 // Starter-Aufgaben, die der Fassung 2 (erste Geschichte mit Mavi, kurz online) zählen nur mit Nummer
-const TUTORIAL_VERSION = 4;
-const STEPS = ['beim Laden', 'Begrüßung', 'Schafe', 'Wiesentiere', 'Besucher', 'Eiswagen', 'Wald', 'Ausbau', 'Savanne', 'Savannentiere abgeben', 'Aquarium', 'Bambuswald', 'Bambus-Tiere abgeben', 'Dschungel', 'Event', 'Tutorial fertig'];
+// (Fassung 4 hatte dieselben Aufgaben, nur hieß die erste Begrüßung: Mavi erzählte, dann ging es zum Auto. Seit 5 bringt man
+// erst die ausgebüxte Ziege zurück in den Streichelzoo)
+const TUTORIAL_VERSION = 5;
+const STEPS = ['beim Laden', 'Ziege', 'Schafe', 'Wiesentiere', 'Besucher', 'Eiswagen', 'Wald', 'Ausbau', 'Savanne', 'Savannentiere abgeben', 'Aquarium', 'Bambuswald', 'Bambus-Tiere abgeben', 'Dschungel', 'Event', 'Tutorial fertig'];
 const OLD_STEPS = ['beim Laden', 'Auto', 'Regal', 'Schafe', 'Schafgehege', 'Herzen', 'Computer', 'Tutorial fertig'];
 const stepName = (r) => {
   const n = r.step;
   if (n == null) return '–';
   if (r.tut === TUTORIAL_VERSION) return STEPS[Math.min(n, STEPS.length - 1)];
+  if (r.tut === 4) return n === 1 ? 'Begrüßung' : STEPS[Math.min(n, STEPS.length - 1)];
   if (r.tut) return `Aufgabe ${n} (ältere Fassung)`;
   return n < OLD_STEPS.length ? `${OLD_STEPS[n]} (altes Tutorial)` : `altes Tutorial + ${n - 7} Aufg.`;
 };
 // Trichter für neue Spiele: so viele kamen mindestens bis hierher
 // Trichter (nur neue Spiele mit dem aktuellen Tutorial): so viele kamen mindestens bis hierher – je eine Marke pro Aufgabe
-const FUNNEL = [[1, 'geladen'], [2, 'Mavi begrüßt'], [3, 'Schafe gefangen'], [4, 'Wiesentiere gefangen'], [5, 'Besucher-Herzen'], [6, 'Eiswagen steht'], [7, 'Wald geschafft'], [8, 'Gehege ausgebaut'], [9, 'Savanne geschafft'], [10, 'Savannentiere abgegeben'], [11, 'Aquarium gesehen'], [12, 'Bambuswald geschafft'], [13, 'Bambus-Tiere abgegeben'], [14, 'Dschungel geschafft'], [15, 'Tutorial fertig']];
+const FUNNEL = [[1, 'geladen'], [2, 'Ziege zurückgebracht'], [3, 'Schafe gefangen'], [4, 'Wiesentiere gefangen'], [5, 'Besucher-Herzen'], [6, 'Eiswagen steht'], [7, 'Wald geschafft'], [8, 'Gehege ausgebaut'], [9, 'Savanne geschafft'], [10, 'Savannentiere abgegeben'], [11, 'Aquarium gesehen'], [12, 'Bambuswald geschafft'], [13, 'Bambus-Tiere abgegeben'], [14, 'Dschungel geschafft'], [15, 'Tutorial fertig']];
 
-export async function handle(req, store, secret) {
+// unread(): Zahl der ungelesenen Nachrichten im Postfach (für den Reiter oben; fehlt sie, steht dort keine Zahl)
+export async function handle(req, store, secret, unread = null) {
   if (req.method === 'POST') return record(req, store);
-  if (req.method === 'GET') return show(req, store, secret);
+  if (req.method === 'GET') return show(req, store, secret, unread);
   return new Response(null, { status: 405 });
 }
 
@@ -171,7 +175,7 @@ const parkTag = (id, n) => `<span class="tag">${esc(PARK[id] ?? id)}<b>${n}</b><
 const promoTag = (id, n) => `<span class="tag">${esc(PROMOS[id] ?? id)}<b>${n}</b></span>`;
 const tags = (map, tag) => sorted(map).map(([k, n]) => tag(k, n)).join('') || '<span class="none">–</span>';
 
-async function show(req, store, secret) {
+async function show(req, store, secret, unread) {
   const url = new URL(req.url);
   if (!secret) return new Response('SESSIONS_KEY ist bei Netlify nicht eingetragen.', { status: 500 });
   if (url.searchParams.get('key') !== secret) return new Response('Kein Zugriff.', { status: 403 });
@@ -234,6 +238,7 @@ async function show(req, store, secret) {
     return rs.length ? `<span class="tag">${device}: Median ${median(done) ?? '–'} s · beim Laden aufgegeben <b>${rs.length - done.length} von ${rs.length}</b></span>` : '';
   }).join('');
   const fresh = real.filter((r) => r.kind === KINDS.new && r.step != null && r.tut === TUTORIAL_VERSION);
+  const mailNew = url.searchParams.get('format') === 'csv' ? 0 : await Promise.resolve(unread?.()).catch(() => 0);
   const funnel = FUNNEL.map(([n, label]) => `<span class="tag">${label} <b>${fresh.filter((r) => r.step >= n).length}</b></span>`).join('');
   // <base href="/">: die Tierbilder liegen unter /assets (wie im Spiel), die Seite selbst unter /api/session
   const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -258,8 +263,13 @@ async function show(req, store, secret) {
   .filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
   .filter a { padding: 4px 12px; border-radius: 14px; background: #fff8e6; text-decoration: none; }
   .filter a.on { background: #6b4224; color: #fff8e6; font-weight: bold; }
+  .tabs { display: flex; gap: 6px; margin: 0 0 14px; }
+  .tabs a { padding: 6px 14px; border-radius: 14px; background: #fff8e6; text-decoration: none; }
+  .tabs a.on { background: #6b4224; color: #fff8e6; font-weight: bold; }
+  .tabs a.new { background: #e8483f; color: #fff; font-weight: bold; }
 </style></head><body>
 <h1>Spielrunden · My Little Zoo</h1>
+<div class="tabs"><a class="on" href="/api/session?key=${encodeURIComponent(secret)}">Spielrunden</a><a${mailNew ? ' class="new"' : ''} href="/api/mail?key=${encodeURIComponent(secret)}">Nachrichten${mailNew ? ` (${mailNew} neu)` : ''}</a></div>
 <div class="filter">${Object.entries(RANGES).map(([id, r]) => `<a${id === range ? ' class="on"' : ''} href="/api/session?key=${encodeURIComponent(secret)}&amp;range=${id}">${r.name}</a>`).join('')}</div>
 <p><b>${real.length}</b> Runden (ohne Test-Spiele) · gesamt <b>${minutes(played)}</b> gespielt ·
 <a href="/api/session?key=${encodeURIComponent(secret)}&amp;range=${range}&amp;format=csv">als CSV für Excel</a></p>

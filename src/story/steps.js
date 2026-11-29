@@ -73,15 +73,23 @@ const friendSteps = (game) => {
 
 export const STEPS = [
   {
+    // erste Aufgabe gleich im Park: eine Ziege ist aus dem Streichelzoo ausgebüxt (sie steht schon auf dem Vorplatz, siehe
+    // ensureStoryGoat in GardenScene). Beim ersten Berühren springt sie noch einmal weg, dann folgt sie einem – und wer mit
+    // ihr in den Streichelzoo läuft, bringt sie zurück (flags.goatHome, siehe onEnterPen). Danach geht es auf die Wiese.
+    // (Die Id bleibt 'welcome': so gilt die Aufgabe in älteren Spielständen schon als erledigt.)
     id: 'welcome',
     at: { level: 'park', spot: 'start' },
-    talk: true,
-    goal: tr('Sprich mit Mavi', 'Talk to Mavi'),
+    goal: tr('Bring die Ziege zurück in den Streichelzoo', 'Bring the goat back to the petting zoo'),
+    done: (game) => !!game.story.flags?.goatHome,
     intro: [
       tr('Hallo! Ich bin Mavi, die Tierpflegerin. Willkommen in deinem Tierpark!', 'Hi! I’m Mavi, the zookeeper. Welcome to your zoo!'),
-      tr('Schau dich um: Gehege, Wege, das Haupthaus – alles ist fertig gebaut. Nur eins fehlt noch …', 'Look around: enclosures, paths, the main building – everything is built. Only one thing is missing …'),
-      tr('… die Tiere! Du reist um die ganze Welt und fängst Tiere für unseren Park.', '… the animals! You’ll travel around the world and catch animals for our zoo.'),
-      tr('Wir fangen klein an: Fahr mit dem Auto auf die Wiese. Ich warte dort an der Hütte auf dich!', 'Let’s start small: drive to the meadow by car. I’ll wait for you at the hut there!'),
+      tr('Oh nein, die Ziege ist ausgebüxt! Fang sie und bring sie zurück in den Streichelzoo.', 'Oh no, the goat got out! Catch her and bring her back to the petting zoo.'),
+    ],
+    already: [tr('Hallo, ich bin Mavi! Du hast die Ziege ja schon zurückgebracht – danke!', 'Hi, I’m Mavi! You already brought the goat back – thank you!')],
+    waiting: tr('Lauf zur Ziege – dann kommt sie mit!', 'Walk up to the goat – she’ll come along!'),
+    outro: [
+      tr('Danke! Gleich kommen die ersten Besucher und streicheln sie.', 'Thank you! The first visitors will come and pet her soon.'),
+      tr('Aber unser Park braucht noch viel mehr Tiere! Fahr mit dem Auto auf die Wiese – ich warte dort an der Hütte.', 'But our zoo needs lots more animals! Drive to the meadow by car – I’ll wait for you at the hut.'),
     ],
     reward: 0,
     unlocks: ['meadow'],
