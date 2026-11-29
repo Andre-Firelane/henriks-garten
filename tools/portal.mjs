@@ -1,5 +1,5 @@
 // Portal-Build (CrazyGames, `npm run portal`): nach `vite build --mode portal` aus dist-portal/ alles entfernen, was das
-// Spiel dort nicht lädt, und ein ZIP zum Hochladen packen. Grenzen des Portals: höchstens 1500 Dateien, 250 MB.
+// Spiel dort nicht lädt. Hochgeladen wird der Inhalt von dist-portal/ (CrazyGames nimmt kein ZIP). Grenzen des Portals: höchstens 1500 Dateien, 250 MB.
 //
 // Im Portal lädt das Spiel überall die WebP-Atlanten (auch am PC, siehe USE_WEBP in src/scenes/BootScene.js). Weg kommen:
 //  - die PNG-Atlanten und alle PNGs unter hd/ (die nimmt nur der PC-Lader; die Oberfläche nimmt im Portal hd2/)
@@ -10,7 +10,6 @@
 //    (`assets/ride_${w}.png`, `assets/${k}_tree.png`).
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 const rel = (out, p) => path.relative(out, p).split(path.sep).join('/');
@@ -74,12 +73,7 @@ export function prunePortal(out) {
   console.log(`\nPortal-Build: ${removed} Dateien entfernt, übrig ${files.length} Dateien, ${(bytes / 1e6).toFixed(0)} MB (Grenze: 1500 Dateien, 250 MB)`);
   if (files.length > 1500 || bytes > 250e6) console.warn('ACHTUNG: über der Grenze des Portals!');
 
-  // ZIP zum Hochladen (index.html liegt oben im ZIP)
-  const zip = path.resolve('my-little-zoo-portal.zip');
-  if (fs.existsSync(zip)) fs.rmSync(zip);
-  const r = process.platform === 'win32'
-    ? spawnSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${path.resolve(out)}\\*' -DestinationPath '${zip}'`], { stdio: 'inherit' })
-    : spawnSync('zip', ['-qr', zip, '.'], { cwd: out, stdio: 'inherit' });
-  if (!r.error && r.status === 0) console.log(`ZIP: ${zip} (${(fs.statSync(zip).size / 1e6).toFixed(0)} MB)`);
-  else console.warn('ZIP konnte nicht gepackt werden – dist-portal/ bitte von Hand zippen.');
+  // (CrazyGames nimmt kein ZIP: den Inhalt des Ordners direkt ins Upload-Feld ziehen)
+  console.log(`Hochladen: alles IN ${path.resolve(out)} markieren (Strg+A) und ins Upload-Feld von CrazyGames ziehen.`);
+  console.log('Download bis zum Spielstart messen (Grenze 20 MB für die Handy-Startseite): node tools/portal-download.cjs');
 }

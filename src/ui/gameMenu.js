@@ -5,6 +5,7 @@
 import { save } from '../save.js';
 import { CLOSE_BUTTON, isCloseClick } from './closeButton.js';
 import { locale, tr } from '../i18n.js';
+import { privacyHtml } from './privacy.js';
 import { MAX_TEXT, checkMail, conversationHtml, hasNewReply, markRepliesSeen, sendMail } from './mailbox.js';
 
 let panel = null;
@@ -44,7 +45,8 @@ function renderMail() {
       <p class="mail-intro">${tr('Wie gefällt dir das Spiel? Schreib mir Ideen, Wünsche oder Fehler. Ich lese alles und antworte dir hier.', 'How do you like the game? Send me ideas, wishes or bugs. I read everything and reply right here.')}</p>
       <div class="mail-list">${talk}</div>
       <textarea class="mail-text" maxlength="${MAX_TEXT}" rows="4" placeholder="${tr('Deine Nachricht …', 'Your message …')}"></textarea>
-      <p class="mail-hint">${tr('Bitte keine persönlichen Angaben wie Name, Adresse oder E-Mail.', 'Please don’t share personal details like your name, address or email.')}</p>
+      <p class="mail-hint">${tr('Bitte keine persönlichen Angaben wie Name, Adresse oder E-Mail.', 'Please don’t share personal details like your name, address or email.')} <button type="button" class="privacy-link" data-privacy>${tr('Datenschutz', 'Privacy')}</button></p>
+      <div class="mail-privacy">${privacyHtml()}</div>
       <div class="menu-ask-btns"><button class="start-btn small" data-act="back">${tr('Zurück', 'Back')}</button><button class="start-btn small" data-act="send">${tr('Senden', 'Send')}</button></div>
       <p class="menu-saved mail-status"></p>
     </div>`;
@@ -140,6 +142,7 @@ function onClick(e) {
   const b = e.target.closest('.start-btn');
   const act = b?.dataset.act;
   if (!e.target.closest('.menu-box')) return close(); // neben die Tafel tippen schließt
+  if (e.target.closest('[data-privacy]')) return panel.querySelector('.mail-box')?.classList.toggle('show-privacy'); // Datenschutz auf- und zuklappen
   if (!b) return;
   if (act === 'mail') openMail();
   else if (act === 'back' && state.mailOnly) close();

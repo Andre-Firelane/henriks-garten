@@ -11,4 +11,3 @@ tools/shots/
 /public/assets/atlas/
 # Portal-Build für CrazyGames (npm run portal)
 /dist-portal/
-/my-little-zoo-portal.zip

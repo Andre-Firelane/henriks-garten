@@ -1117,6 +1117,15 @@
       #menu.over-start { z-index: 31; } /* Postfach vom Startbildschirm aus: darüber */
       .start-imprint a { color: inherit; }
       #start.imprint .start-imprint { display: block; }
+      /* Datenschutz (src/ui/privacy.js): auf dem Startbildschirm und im Postfach aufklappbar, scrollt bei wenig Platz */
+      .start-privacy, .mail-privacy { display: none; width: 100%; max-height: 38vh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; text-align: left; }
+      #start.privacy .start-privacy, .mail-box.show-privacy .mail-privacy { display: block; }
+      .start-privacy, .mail-privacy { flex-shrink: 0; } /* (nicht zusammendrücken: lieber scrollt die ganze Tafel) */
+      .privacy-text { font-size: 12px; line-height: 1.4; color: #6b4224; user-select: text; -webkit-user-select: text; }
+      .privacy-text p { margin: 4px 0 0; }
+      .privacy-text a { color: inherit; }
+      .privacy-stand { font-style: italic; }
+      .mail-hint .privacy-link { padding: 0; border: none; background: none; cursor: pointer; font: inherit; color: inherit; text-decoration: underline; }
       /* niedrige Bildschirme (Handy quer): Startbildschirm kompakter, damit alles ins Bild passt */
       @media (max-height: 500px) {
         .start-box { gap: 6px; padding: 10px 16px 10px; }
