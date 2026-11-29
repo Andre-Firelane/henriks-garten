@@ -1,4 +1,4 @@
-// Spielstand im Browser (localStorage): alle 5 Minuten, beim Levelwechsel, wenn die Seite in den Hintergrund geht
+// Spielstand im Browser (localStorage, im CrazyGames-Portal über dessen SDK, siehe portal.js): alle 5 Minuten, beim Levelwechsel, wenn die Seite in den Hintergrund geht
 // und von Hand im Menü. Solange das Spiel zu ist, steht die Zeit still: Events, Pausen und die Herzen der Besucher
 // laufen beim Laden dort weiter, wo gespeichert wurde. Das Test-Spiel speichert nie.
 import { migrateTrophyStats } from './world/trophies.js';
@@ -9,6 +9,7 @@ import { SHOP_IDS, migrateLegacySlots } from './world/shops.js';
 import { DECOR, giveDecor } from './world/decor.js';
 import { LEVELS } from './world/levels.js';
 import { fishKind, fishTank } from './world/fishing.js';
+import { storage } from './portal.js'; // (im CrazyGames-Portal das SDK statt localStorage)
 
 const KEY = 'henrik-spiel-save';
 const VERSION = 1;
@@ -23,7 +24,7 @@ export const saveHandlers = { snapshot: null };
 
 export function readSave() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY));
+    const s = JSON.parse(storage.getItem(KEY));
     return s?.version === VERSION && s.game ? s : null;
   } catch {
     return null;
@@ -39,7 +40,7 @@ export function writeSave(level) {
   if (save.testMode || save.broken) return false;
   try {
     const now = Date.now();
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, savedAt: now, level, game }));
+    storage.setItem(KEY, JSON.stringify({ version: VERSION, savedAt: now, level, game }));
     save.lastSaved = now;
     return true;
   } catch {
@@ -53,7 +54,7 @@ export function writeSave(level) {
 // Herzen und Ausbauten bleiben. Gibt zurück, ob es geklappt hat.
 export function repairSave(mode) {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY));
+    const s = JSON.parse(storage.getItem(KEY));
     if (!s?.game) return false;
     s.level = 'park';
     if (mode === 'repair') {
@@ -62,7 +63,7 @@ export function repairSave(mode) {
       s.game.traps = [];
       s.game.tool = null;
     }
-    localStorage.setItem(KEY, JSON.stringify(s));
+    storage.setItem(KEY, JSON.stringify(s));
     return true;
   } catch {
     return false;
@@ -71,7 +72,7 @@ export function repairSave(mode) {
 
 export function deleteSave() {
   try {
-    localStorage.removeItem(KEY);
+    storage.removeItem(KEY);
   } catch {}
 }
 

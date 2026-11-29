@@ -19,6 +19,8 @@ export function versioned(url) {
 // Vorlage noch dieselbe ist
 const urls = new Map();
 export const urlOf = (key) => urls.get(key) ?? null;
+// (Bilder aus dem Start-Atlas, siehe src/atlas.js: dieselbe Adresse wie beim Einzelladen)
+export const noteLoaderUrl = (key, url) => urls.set(key, url);
 export const hasVersions = !!VERSIONS;
 
 export function versionLoaderUrls() {

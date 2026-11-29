@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "tablet": "vite build && vite preview --strictPort",
+    "portal": "vite build --mode portal",
     "sprites": "node tools/make-sprites.js",
     "characters": "node tools/prepare-characters.js",
     "cutout": "node tools/remove-background.js",

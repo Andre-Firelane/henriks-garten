@@ -8,9 +8,13 @@
 // benannt, Deko aufgestellt und Besucherwünsche erfüllt (park).
 // Die Spieldauer zählt erst ab dem Ende des Ladens.
 import { lang } from './i18n.js';
+import { PORTAL, SITE } from './portal.js';
 import { game } from './state.js';
 
-const API = '/api/session';
+// (im CrazyGames-Portal läuft das Spiel auf deren Seite: dann die volle Adresse und als einfacher Text – so ohne
+// CORS-Vorabfrage, der Server liest den Text ohnehin als JSON)
+const API = `${PORTAL ? SITE : ''}/api/session`;
+const TYPE = PORTAL ? 'text/plain' : 'application/json';
 const UPDATE_EVERY = 2 * 60 * 1000; // so oft geht die Spieldauer zwischendurch raus (falls der Browser die Seite einfach wegwirft)
 
 let session = null; // { id, startedAt, loadedAt, played: bisher gespielte Millisekunden, visibleSince, catches: { Tierart: Anzahl }, events: { Event: Anzahl }, promos: { Tafel: Anzahl }, exp: { Gebiet: Maps }, cards: { Karte: Anzahl }, chests: { Karte: Anzahl }, park: { named, decor, wishes } }
@@ -36,8 +40,8 @@ function send(body, beacon = false) {
   if (import.meta.env.DEV || location.hostname === 'localhost' || /^192\.168\./.test(location.hostname)) return; // nur die echte Seite zählt
   const json = JSON.stringify(body);
   try {
-    if (beacon && navigator.sendBeacon) navigator.sendBeacon(API, new Blob([json], { type: 'application/json' }));
-    else fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json, keepalive: true }).catch(() => {});
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon(API, new Blob([json], { type: TYPE }));
+    else fetch(API, { method: 'POST', headers: { 'Content-Type': TYPE }, body: json, keepalive: true }).catch(() => {});
   } catch {}
 }
 
@@ -115,7 +119,7 @@ export function sessionError(message) {
 // neue Runde vom Startbildschirm aus; kind: 'continue', 'new' oder 'test'. Die Spieldauer läuft erst ab sessionLoaded
 export function startSession(kind) {
   session = { id: randomId(), startedAt: Date.now(), loadedAt: null, played: 0, visibleSince: null, catches: {}, events: {}, promos: {}, exp: {}, cards: {}, chests: {}, park: {}, trophies: {} };
-  send({ type: 'start', id: session.id, kind, lang, device: device() });
+  send({ type: 'start', id: session.id, kind, lang, device: device(), ...(PORTAL ? { site: 'crazygames' } : {}) });
 }
 
 // das Spiel steht (erstes Gebiet aufgebaut): Ladezeit merken und gleich melden; danach läuft die Spieldauer

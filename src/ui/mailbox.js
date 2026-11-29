@@ -4,8 +4,9 @@
 // Das Gerät bekommt erst beim ersten Schreiben eine zufällige Postfach-Nummer (nur hier im Browser gespeichert, nicht im
 // Spielstand). Keine E-Mail, kein Name. Wer nie schreibt, fragt auch nie beim Server nach.
 import { lang, locale, tr } from '../i18n.js';
+import { PORTAL, SITE } from '../portal.js';
 
-const API = '/api/mail';
+const API = `${PORTAL ? SITE : ''}/api/mail`; // (im CrazyGames-Portal: volle Adresse, siehe sessions.js)
 const KEY = 'my-little-zoo-mailbox'; // { box, seen: so viele Antworten schon gesehen }
 export const MAX_TEXT = 1000; // Zeichen je Nachricht (wie MAX_TEXT in netlify/functions/mail/handle.mjs)
 const CHECK_EVERY = 5 * 60 * 1000; // so oft nachsehen, ob eine Antwort da ist (nur solange das Spiel zu sehen ist)
@@ -84,7 +85,7 @@ export async function sendMail(text) {
     store({ box, seen: 0 });
   }
   try {
-    const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'send', box, text: text.slice(0, MAX_TEXT), lang, device: device() }) });
+    const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': PORTAL ? 'text/plain' : 'application/json' }, body: JSON.stringify({ type: 'send', box, text: text.slice(0, MAX_TEXT), lang, device: device() }) });
     if (res.status === 429) return 'limit';
     if (!res.ok) return 'error';
     msgs = (await res.json()).msgs ?? msgs;

@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { prunePortal } from './tools/portal.mjs';
 
 // Kennung dieses Builds: steckt im Spiel (__BUILD__) und in dist/version.json. Ist die Seite auf dem Tablet noch
 // offen, vergleicht sie beides und lädt neu, wenn es eine neuere Version gibt (siehe src/update.js).
@@ -72,9 +74,43 @@ async function mailMiddleware(req, res) {
   res.end(await response.text());
 }
 
-export default defineConfig(({ command }) => ({
-  define: { __BUILD__: JSON.stringify(BUILD), __ASSET_VERSIONS__: command === 'build' ? JSON.stringify(assetVersions()) : 'null' },
+// Atlanten (tools/make-atlas.py, src/atlas.js): vor dem Bauen erzeugen, falls ein Bild neuer ist (sonst tut das Skript
+// nichts). Gibt es kein Python mit Pillow (pip install -r requirements.txt), lädt das Spiel eben die Einzelbilder.
+function makeAtlases() {
+  for (const py of ['python', 'python3', 'py']) {
+    const r = spawnSync(py, ['tools/make-atlas.py', '.'], { stdio: 'inherit' });
+    if (!r.error && r.status === 0) return;
+    if (!r.error) break; // Python lief, aber das Skript ist gescheitert (z. B. ohne Pillow)
+  }
+  console.warn('Atlanten konnten nicht erzeugt werden – das Spiel lädt die Bilder einzeln.');
+}
+
+// Portal-Build für CrazyGames (npm run portal, --mode portal): relative Pfade, keine Versionsstempel (dort gibt es keine
+// Umleitung wie in netlify.toml), das CrazyGames-SDK im <head>, Ausgabe in dist-portal/ und danach aufräumen und zippen
+// (tools/portal.mjs). Im Spiel: __PORTAL__ (siehe src/portal.js)
+const SDK_TAG = '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>';
+
+export default defineConfig(({ command, mode }) => {
+  const portal = mode === 'portal';
+  if (command === 'build') makeAtlases(); // (vor assetVersions: die Blätter bekommen so auch ihren Versionsstempel)
+  return {
+  base: portal ? './' : '/',
+  build: portal ? { outDir: 'dist-portal', emptyOutDir: true } : {},
+  define: {
+    __BUILD__: JSON.stringify(BUILD),
+    __ASSET_VERSIONS__: command === 'build' && !portal ? JSON.stringify(assetVersions()) : 'null',
+    __PORTAL__: JSON.stringify(portal),
+  },
   plugins: [
+    {
+      name: 'portal',
+      apply: () => portal,
+      transformIndexHtml: (html) => html.replace('<head>', `<head>
+    ${SDK_TAG}`),
+      closeBundle() {
+        prunePortal('dist-portal');
+      },
+    },
     {
       // Handy und Tablet laden die WebP-Fassungen der Bilder (public/assets/webp, aus tools/make-webp.py): fehlt eine, abbrechen;
       // ist eine älter als ihr PNG, warnen (nach dem Auschecken bei Netlify stimmen die Zeitstempel nicht)
@@ -119,4 +155,5 @@ export default defineConfig(({ command }) => ({
   server: { host: true, port: 5173 },
   // no-cache: der Browser fragt jedes Mal nach, ob sich etwas geändert hat (sonst nimmt er gern die alte Seite)
   preview: { host: true, port: 5173, headers: { 'Cache-Control': 'no-cache' } },
-}));
+};
+});

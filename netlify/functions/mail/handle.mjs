@@ -21,7 +21,8 @@ export const MAX_TEXT = 1000; // Zeichen je Nachricht (wie MAX_TEXT in src/ui/ma
 const PER_DAY = 10; // so viele Nachrichten je Postfach und Tag
 const KEEP = 100; // so viele Nachrichten bleiben je Postfach (ältere fallen weg)
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+// (für die Spieler-Aufrufe auch von CrazyGames aus, wo das Spiel auf einer anderen Domain läuft)
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const berlinDay = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); // JJJJ-MM-TT
 const berlin = (iso) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

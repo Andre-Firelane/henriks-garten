@@ -5,6 +5,7 @@ import { setupTouchControls } from './ui/touch.js';
 import { setupUpdateCheck } from './update.js';
 import { setupSessions } from './sessions.js';
 import { setupMailbox } from './ui/mailbox.js';
+import { followMute, initPortal } from './portal.js';
 import { setupLoadingErrors } from './ui/loading.js';
 import { setupAutosave } from './save.js';
 import { setupScrollbars } from './ui/scrollbar.js';
@@ -33,43 +34,48 @@ const DPR = Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 
 const parent = document.getElementById('game');
 const size = () => [Math.round(parent.clientWidth * DPR), Math.round(parent.clientHeight * DPR)];
 
-const game = new Phaser.Game({
-  type: Phaser.AUTO,
-  parent,
-  backgroundColor: '#4f8a2f',
-  roundPixels: true,
-  powerPreference: 'high-performance', // auf dem Tablet die schnellere Grafik nutzen
-  scale: {
-    mode: Phaser.Scale.NONE,
-    width: size()[0],
-    height: size()[1],
-    zoom: 1 / DPR, // Spielfläche in Display-Pixeln, auf der Seite so groß wie das Fenster
-  },
-  scene: [BootScene, GardenScene],
-});
-if (import.meta.env.DEV) {
-  // nur beim Entwickeln (vite): für Tests im Browser
-  window.__game = game;
-  window.__state = gameState;
-}
-watchGpuTextures(game); // Bilder erst beim Malen auf die Grafikkarte (sonst friert das Tablet ein)
-setupDiag(game, { level: () => LEVEL_ID ?? null, groups: loadedGroupNames, coatJobs }); // nur mit ?diag: Messwerte an den Server (diag.js)
-window.addEventListener('resize', () => game.scale.resize(...size()));
-if (params.has('fps')) {
-  const box = Object.assign(document.createElement('div'), { style: 'position:fixed;left:4px;bottom:4px;z-index:99;max-width:60vw;font:bold 14px monospace;color:#fff;background:#000a;padding:2px 6px;pointer-events:none' });
-  document.body.append(box);
-  // zur Fehlersuche auf dem Tablet: verlorene Grafik (WebGL-Kontext), Fehler beim Hochladen, letzter Absturz
-  const diag = { lost: 0, restored: 0, error: '' };
-  window.addEventListener('error', (e) => (diag.error = e.message));
-  window.addEventListener('unhandledrejection', (e) => (diag.error = String(e.reason)));
-  game.events.once(Phaser.Core.Events.READY, () => {
-    game.canvas.addEventListener('webglcontextlost', () => diag.lost++);
-    game.canvas.addEventListener('webglcontextrestored', () => diag.restored++);
+// im CrazyGames-Portal erst das SDK starten (es lädt dabei auch den Spielstand, siehe portal.js), dann das Spiel
+function startGame() {
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent,
+    backgroundColor: '#4f8a2f',
+    roundPixels: true,
+    powerPreference: 'high-performance', // auf dem Tablet die schnellere Grafik nutzen
+    scale: {
+      mode: Phaser.Scale.NONE,
+      width: size()[0],
+      height: size()[1],
+      zoom: 1 / DPR, // Spielfläche in Display-Pixeln, auf der Seite so groß wie das Fenster
+    },
+    scene: [BootScene, GardenScene],
   });
-  setInterval(() => {
-    const gl = game.renderer?.gl;
-    box.textContent = `${Math.round(game.loop.actualFps)} fps · ${game.canvas.width}×${game.canvas.height} · ${Math.round(gpu.bytes / 2 ** 20)} MB` +
-      ` · ${gl ? `WebGL max ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}` : 'Canvas'} · hoch ${gpu.uploads} · GL-Fehler ${gpu.errors}` +
-      ` · verloren ${diag.lost}/${diag.restored}${diag.error ? ` · ${diag.error}` : ''}`;
-  }, 500);
+  if (import.meta.env.DEV) {
+    // nur beim Entwickeln (vite): für Tests im Browser
+    window.__game = game;
+    window.__state = gameState;
+  }
+  watchGpuTextures(game); // Bilder erst beim Malen auf die Grafikkarte (sonst friert das Tablet ein)
+  setupDiag(game, { level: () => LEVEL_ID ?? null, groups: loadedGroupNames, coatJobs }); // nur mit ?diag: Messwerte an den Server (diag.js)
+  window.addEventListener('resize', () => game.scale.resize(...size()));
+  if (params.has('fps')) {
+    const box = Object.assign(document.createElement('div'), { style: 'position:fixed;left:4px;bottom:4px;z-index:99;max-width:60vw;font:bold 14px monospace;color:#fff;background:#000a;padding:2px 6px;pointer-events:none' });
+    document.body.append(box);
+    // zur Fehlersuche auf dem Tablet: verlorene Grafik (WebGL-Kontext), Fehler beim Hochladen, letzter Absturz
+    const diag = { lost: 0, restored: 0, error: '' };
+    window.addEventListener('error', (e) => (diag.error = e.message));
+    window.addEventListener('unhandledrejection', (e) => (diag.error = String(e.reason)));
+    game.events.once(Phaser.Core.Events.READY, () => {
+      game.canvas.addEventListener('webglcontextlost', () => diag.lost++);
+      game.canvas.addEventListener('webglcontextrestored', () => diag.restored++);
+    });
+    setInterval(() => {
+      const gl = game.renderer?.gl;
+      box.textContent = `${Math.round(game.loop.actualFps)} fps · ${game.canvas.width}×${game.canvas.height} · ${Math.round(gpu.bytes / 2 ** 20)} MB` +
+        ` · ${gl ? `WebGL max ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}` : 'Canvas'} · hoch ${gpu.uploads} · GL-Fehler ${gpu.errors}` +
+        ` · verloren ${diag.lost}/${diag.restored}${diag.error ? ` · ${diag.error}` : ''}`;
+    }, 500);
+  }
+  followMute(game); // (Portal: Ton aus, wenn CrazyGames es will)
 }
+initPortal().then(startGame);

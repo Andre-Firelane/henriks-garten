@@ -15,6 +15,9 @@
 import { animalIcon } from '../../../src/ui/icons.js';
 
 const KINDS = { continue: 'Weiterspielen', new: 'Neues Spiel', test: 'Test-Spiel' };
+// woher die Runde kommt, wenn nicht von der eigenen Seite (Portal-Build, siehe src/portal.js)
+const SITES = { crazygames: 'CrazyGames' };
+const CORS = { 'Access-Control-Allow-Origin': '*' }; // (Meldungen auch aus dem Portal, wo das Spiel auf einer anderen Domain läuft)
 const DEVICES = { tablet: 'Tablet', phone: 'Handy', pc: 'PC' };
 const LANGS = ['de', 'en'];
 const ID = /^[\w-]{8,40}$/;
@@ -110,9 +113,9 @@ async function record(req, store) {
   if (!ID.test(msg?.id ?? '')) return new Response(null, { status: 400 });
   if (msg.type === 'start') {
     if (!KINDS[msg.kind] || !DEVICES[msg.device] || !LANGS.includes(msg.lang)) return new Response(null, { status: 400 });
-    if (await store.get(msg.id, { type: 'json' })) return new Response(null, { status: 204 }); // schon da
-    await store.setJSON(msg.id, { start: new Date().toISOString(), kind: msg.kind, lang: msg.lang, device: msg.device, seconds: 0 });
-    return new Response(null, { status: 204 });
+    if (await store.get(msg.id, { type: 'json' })) return new Response(null, { status: 204, headers: CORS }); // schon da
+    await store.setJSON(msg.id, { start: new Date().toISOString(), kind: msg.kind, lang: msg.lang, device: msg.device, seconds: 0, ...(SITES[msg.site] ? { site: msg.site } : {}) });
+    return new Response(null, { status: 204, headers: CORS });
   }
   if (msg.type === 'update') {
     const s = await store.get(msg.id, { type: 'json' });
@@ -139,7 +142,7 @@ async function record(req, store) {
     s.trophies = merge(s.trophies, msg.trophies);
     s.last = new Date().toISOString();
     await store.setJSON(msg.id, s);
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 204, headers: CORS });
   }
   return new Response(null, { status: 400 });
 }
@@ -191,7 +194,7 @@ async function show(req, store, secret, unread) {
   const rows = inRange.map((s) => ({
     day: berlin(s.start, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }),
     time: berlin(s.start, { hour: '2-digit', minute: '2-digit' }),
-    device: DEVICES[s.device] ?? s.device,
+    device: (DEVICES[s.device] ?? s.device) + (SITES[s.site] ? ` · ${SITES[s.site]}` : ''), // (Runden aus dem Portal: z. B. „PC · CrazyGames“)
     lang: s.lang,
     kind: KINDS[s.kind] ?? s.kind,
     seconds: s.seconds,
@@ -236,7 +239,7 @@ async function show(req, store, secret, unread) {
   // Laden je Gerät (nur Runden, die schon die Ladezeit melden): Median der Ladezeit, wie viele beim Laden aufgegeben haben
   const median = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : null);
   const loading = Object.values(DEVICES).map((device) => {
-    const rs = real.filter((r) => r.device === device && r.load != null);
+    const rs = real.filter((r) => r.device.startsWith(device) && r.load != null);
     const done = rs.filter((r) => r.loaded).map((r) => r.load);
     return rs.length ? `<span class="tag">${device}: Median ${median(done) ?? '–'} s · beim Laden aufgegeben <b>${rs.length - done.length} von ${rs.length}</b></span>` : '';
   }).join('');

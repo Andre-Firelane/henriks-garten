@@ -4,6 +4,7 @@
 // Glücksbringer. Gegen Herzen darf man neu würfeln. Glücksbringer bleiben, 2 kann man tragen (wechseln nur im Tierpark).
 // Hier stehen nur Daten und Regeln; Kisten, Wirkungen und Anzeige siehe world/LuckWorld.js.
 import { game } from '../state.js';
+import { PORTAL } from '../portal.js';
 import { tr } from '../i18n.js';
 import { LEVEL, LEVEL_ID } from './map.js';
 
@@ -19,7 +20,7 @@ export const LEVEL_EVENT = { meadow: 'farm', forest: 'wolves', savanna: 'migrati
 
 // Symbole der Boni und Glücksbringer: kleine Bilder (tools/charm-icons.py) als HTML; Handy und Tablet laden die
 // WebP-Fassung (wie die Spielbilder, siehe webpUrl in scenes/BootScene.js)
-const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const COARSE = !PORTAL && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // (im Portal immer PNG: dort gibt es diese WebP nicht)
 export const iconImg = (file) => `<img class="luck-img" src="assets/${COARSE ? `webp/${file}.webp` : `${file}.png`}" alt="" draggable="false">`;
 
 // 5-Minuten-Boni (gelten nur im Gebiet der Kiste; available: kommt die Karte hier vor?)

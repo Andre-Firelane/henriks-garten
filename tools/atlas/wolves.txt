@@ -1,0 +1,18 @@
+# Bilder im Atlas „wolves“. Paket wolves: was es nachlädt, ohne die Startbilder (groupAtlasWant in src/scenes/BootScene.js).
+# Pfade wie am PC; Handy und Tablet bekommen dieselben Bilder als WebP (hd2 statt hd am Handy).
+# Aufgezeichnet mit node tools/asset-lists.cjs (neue Bilder fehlen sonst: sie laden dann einzeln).
+assets/wolf.png
+assets/wolf2.png
+assets/wolf2_eat.png
+assets/wolf2_howl.png
+assets/wolf2_idle.png
+assets/wolf2_idle_back.png
+assets/wolf2_walk.png
+assets/wolf2_walk_back.png
+assets/wolf_eat.png
+assets/wolf_howl.png
+assets/wolf_idle.png
+assets/wolf_idle_back.png
+assets/wolf_sleep.png
+assets/wolf_walk.png
+assets/wolf_walk_back.png

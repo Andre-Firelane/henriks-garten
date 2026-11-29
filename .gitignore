@@ -7,3 +7,8 @@ Tiersprites Test/
 __pycache__/
 tools/shots/
 /diag/
+# Atlanten: entstehen beim Bauen (tools/make-atlas.py)
+/public/assets/atlas/
+# Portal-Build für CrazyGames (npm run portal)
+/dist-portal/
+/my-little-zoo-portal.zip

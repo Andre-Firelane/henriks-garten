@@ -1,0 +1,24 @@
+# Bilder im Atlas „misc“. Paket misc: was es nachlädt, ohne die Startbilder (groupAtlasWant in src/scenes/BootScene.js).
+# Pfade wie am PC; Handy und Tablet bekommen dieselben Bilder als WebP (hd2 statt hd am Handy).
+# Aufgezeichnet mit node tools/asset-lists.cjs (neue Bilder fehlen sonst: sie laden dann einzeln).
+assets/freshfish_swim.png
+assets/heron2.png
+assets/heron2_flap.png
+assets/heron2_flap_back.png
+assets/heron2_fly.png
+assets/heron2_idle.png
+assets/heron2_idle_back.png
+assets/keeper1.png
+assets/keeper2.png
+assets/ride_meadow.png
+assets/ride_meadow_idle.png
+assets/ride_meadow_idle_back.png
+assets/ride_meadow_walk.png
+assets/ride_meadow_walk_back.png
+assets/sheep2.png
+assets/sheep2_eat.png
+assets/sheep2_idle.png
+assets/sheep2_idle_back.png
+assets/sheep2_sleep.png
+assets/sheep2_walk.png
+assets/sheep2_walk_back.png

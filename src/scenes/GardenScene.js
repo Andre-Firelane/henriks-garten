@@ -216,6 +216,7 @@ import { ensureFriendState, animalUid, bondOf, isFriend, isFriendUid, friendKey,
 import HandFoodTool from '../tools/HandFoodTool.js';
 import ParkBrushTool from '../tools/ParkBrushTool.js';
 import { closeWalkHint } from '../ui/walkHint.js';
+import { PORTAL, gameplayStart, gameplayStop } from '../portal.js';
 import { openBook, openJournal, isJournalOpen } from '../ui/journal.js';
 import { openMenu, isMenuOpen } from '../ui/gameMenu.js';
 import { openTravelMap, isTravelMapOpen } from '../ui/travelMap.js';
@@ -724,6 +725,8 @@ const ENCOUNTER_FLEES = 2; // so oft darf es fliehen, dann kommt der Fang-Tipp e
 const SHEEP_QUEST = 3; // so viele Schafe verlangt Mavis erste Aufgabe
 const TUT_SHEEP = 2; // bei Mavis Schaf-Aufgabe grasen auf der Wiese immer so viele Schafe ...
 const TUT_SHEEP_R = 360; // ... so nah am Auto ...
+// große Bilder in der Oberfläche (Möbel, Bett, Hochstand): im Portal immer die Handy-Fassung (dort gibt es nur hd2/)
+const UI_HD = PORTAL ? 'hd2' : HD_DIR;
 const TUT_SHEEP_CHECK = 2; // ... nachgeschaut wird alle paar Sekunden
 const GOAT_SPOT = { tx: 27, ty: 23 }; // erste Aufgabe: hier grast die ausgebüxte Ziege (Wiese links vom Startplatz, weit weg vom Auto) …
 const GOAT_LEASH = 60; // … und bleibt in der Nähe (Pixel, wie leash bei den Zebras)
@@ -841,6 +844,8 @@ function wagonIcon(a) {
   return info?.css ? `<span style="filter:${info.css}">${icon}</span>` : icon;
 }
 
+// Bilder der Werkzeuge in der Oberfläche (für den Portal-Build, siehe tools/portal.mjs)
+export const toolImages = () => [...Object.values(CATCH_TOOLS).map((t) => t[0]), ...Object.entries(TOOLS).map(([id, t]) => t.image ?? id)];
 const TOOLS = {
   net: {
     create: (scene, player) => new Net(scene, player),
@@ -6167,19 +6172,19 @@ export default class GardenScene extends Phaser.Scene {
       const house = buildingAt(this.nearChest.tx, this.nearChest.ty, 1); // Regal in oder an der Hütte
       const own = objectAt(this.nearChest.tx, this.nearChest.ty); // eigenes Bild und eigener Name (z. B. der Sack am Anker im Riff)
       const key = own?.chestName ? own.key : house ? `hut_shelf_${house.style}` : 'hut_chest_small';
-      const img = `assets/${HD.includes(key) ? `${HD_DIR}/` : ''}${key}.png`; // große Fassung, falls es eine gibt (das kleine Bild ist teils noch das alte)
+      const img = `assets/${HD.includes(key) ? `${UI_HD}/` : ''}${key}.png`; // große Fassung, falls es eine gibt (das kleine Bild ist teils noch das alte)
       setTouchTool(null, img);
       this.toolbar.innerHTML = `<div class="tool"><img src="${img}" alt=""><span><b>${ACTION_KEY}</b><b>Enter</b>${tr(`${own?.chestName ?? (house ? 'Regal' : 'Kiste')} öffnen`, `Open ${own?.chestName ?? (house ? 'shelf' : 'chest')}`)}</span></div>`;
       return;
     }
     if (this.onStand || this.nearStand) {
-      const img = `assets/${HD_DIR}/forest_stand.png`;
+      const img = `assets/${UI_HD}/forest_stand.png`;
       setTouchTool(null, img);
       this.toolbar.innerHTML = `<div class="tool"><img src="${img}" alt=""><span><b>${ACTION_KEY}</b><b>Enter</b>${this.onStand ? tr('Herunterklettern', 'Climb down') : tr('Auf den Hochstand', 'Climb the hide')}</span></div>`;
       return;
     }
     if (this.nearBed) {
-      const img = `assets/${HD_DIR}/hut_bed_${buildingAt(this.nearBed.tx, this.nearBed.ty, 1)?.style ?? LEVEL_ID}.png`;
+      const img = `assets/${UI_HD}/hut_bed_${buildingAt(this.nearBed.tx, this.nearBed.ty, 1)?.style ?? LEVEL_ID}.png`;
       setTouchTool(null, img);
       this.toolbar.innerHTML = `<div class="tool"><img src="${img}" alt=""><span><b>${ACTION_KEY}</b><b>Enter</b>${tr('Ausruhen', 'Rest')} 💤</span></div>`;
       return;
@@ -9718,13 +9723,17 @@ export default class GardenScene extends Phaser.Scene {
   openGameMenu() {
     if (this.leaving || isMenuOpen() || isEventsOpen() || isToolChestOpen() || isTravelMapOpen() || isJournalOpen()) return;
     this.scene.pause();
+    gameplayStop(); // (CrazyGames: im Menü wird nicht gespielt)
     openMenu(
       () => this.saveGame(),
       () => {
         this.saveGame();
         location.reload(); // Seite neu laden: zeigt den Startbildschirm
       },
-      () => this.scene.resume(),
+      () => {
+        this.scene.resume();
+        gameplayStart();
+      },
       () => this.showControls(),
       activeStep() ? () => this.skipTutorial() : null,
     );

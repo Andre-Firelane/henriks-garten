@@ -127,6 +127,8 @@ const SHEETS = {
 
 // Bilder, die erst im Spiel entstehen (Fellfarben, animals/coats.js): Schlüssel → Adresse (data:-URL)
 const URLS = {};
+// Bilddateien der Tierbildchen (für den Portal-Build: diese PNGs zeigt die Oberfläche direkt, siehe tools/portal.mjs)
+export const iconFiles = () => [...new Set(Object.entries(SHEETS).map(([species, s]) => s[4] ?? species))];
 const sheetUrl = (file) => URLS[file] ?? `assets/${file}.png`;
 
 // ein im Spiel erzeugtes Bild anmelden (Spritesheet als data:-URL; Bildbreite, Bildhöhe, Anzahl Bilder; gezeigt wird das erste)

@@ -12,9 +12,11 @@ import { LEVELS, isPark } from '../world/levels.js';
 import { itemDef } from '../world/decor.js';
 import { FURNITURE_KEYS } from '../world/hd.js';
 import { makeCoatIcons } from '../animals/coats.js';
+import { fromAtlas, loadAtlasManifest, queueAtlasSheets, unpackAtlas } from '../atlas.js';
+import { PORTAL, gameplayStart, loadingStart, loadingStop } from '../portal.js';
 
 // Handy und Tablet (Touch): WebP-Fassung statt PNG (etwa ein Viertel so groß, siehe tools/make-webp.py); der PC lädt PNG
-const USE_WEBP = matchMedia('(pointer: coarse)').matches;
+const USE_WEBP = PORTAL || matchMedia('(pointer: coarse)').matches; // (im CrazyGames-Portal überall: dort gibt es nur die WebP-Fassung, siehe tools/portal.mjs)
 const webpUrl = (url) => (USE_WEBP && /^assets\/(hd2?\/)?[^/]+\.png$/.test(url) ? url.replace(/^assets\//, 'assets/webp/').replace(/\.png$/, '.webp') : url);
 
 // Laden in Paketen, damit das Spiel vor allem am Handy schnell losgeht: erst nur, was Tierpark und Wiese brauchen
@@ -141,6 +143,11 @@ function groupOf(key, sound = false) {
 export const groupOfKey = (key) => groupOf(key);
 
 const isFirstAsset = (key, sound) => (sound ? FIRST_SOUNDS.includes(key) : ITEMS.includes(key) || FIRST_SHEETS.test(key) || (PIXEL_ART.includes(key) && groupOf(key) === 'misc'));
+// Bilder des Start-Atlas (tools/make-atlas.py): was ein Spiel im Tierpark bzw. auf der Wiese zum Start lädt
+export const startAtlasWant = (key, sound) => !sound && (isFirstAsset(key, false) || groupOf(key) === 'farm');
+// … und der Atlas eines Pakets, das später nachlädt (wie loadNext): alles aus dem Paket, was nicht schon zum Start kam
+export const ATLAS_GROUPS = ['misc', 'forest', 'wolves', 'savanna', 'asia', 'jungle', 'reef', 'ice', 'house']; // (farm steckt im Start-Atlas)
+export const groupAtlasWant = (group) => (key, sound) => !sound && !isFirstAsset(key, false) && groupOf(key) === group;
 
 // Pixel-Art-Grafiken aus tools/make-sprites.js
 const PIXEL_ART = [
@@ -783,14 +790,18 @@ export default class BootScene extends Phaser.Scene {
   // Erst nur das Menü (Startbildschirm, ist HTML); die Bilder und Töne lädt das Spiel, sobald man dort etwas gewählt hat
   create() {
     hideLoading();
-    const menu = () => openStartScreen((data) => {
+    const atlasReady = loadAtlasManifest(USE_WEBP, HD_DIR); // Atlanten (src/atlas.js): wo die Bilder auf den Blättern liegen
+    const menu = () => openStartScreen(async (data) => {
+      await atlasReady;
+      loadingStart(); // (CrazyGames: Laden beginnt)
       // Startgebiet: gespeichert, zum Ausprobieren über die Adresse (?level=forest) oder der Tierpark
       const startGroups = levelGroups(data.level ?? new URLSearchParams(location.search).get('level') ?? 'park');
       diagMark('load-start', { groups: startGroups.join(',') });
       showLoading(tr('Das Spiel wird geladen …', 'Loading the game …'), 0);
       this.load.on('progress', setLoadingProgress);
-      this.load.once('complete', () => {
+      this.load.once('complete', async () => {
         this.load.off('progress', setLoadingProgress);
+        await unpackAtlas(this); // Bilder aus dem Start-Atlas ausschneiden
         diagMark('load-done');
         this.setupAssets();
         // das erste Gebiet aufzubauen dauert einen Moment: solange die Ladeanzeige
@@ -799,6 +810,8 @@ export default class BootScene extends Phaser.Scene {
           // die Boot-Szene läuft weiter (ohne Bild), damit sie den Rest im Hintergrund laden kann
           this.scene.launch('Garden', data);
           diagMark('garden-launch');
+          loadingStop(); // (CrazyGames: fertig geladen, es wird gespielt)
+          gameplayStart();
           startGroups.forEach((g) => loaded.add(g));
           queue = GROUP_ORDER.filter((g) => !loaded.has(g));
           const timer = this.time.delayedCall(REST_DELAY, () => this.loadNext());
@@ -827,8 +840,9 @@ export default class BootScene extends Phaser.Scene {
       notify();
     };
     this.load.on('progress', onProgress);
-    this.load.once('complete', () => {
+    this.load.once('complete', async () => {
       this.load.off('progress', onProgress);
+      await unpackAtlas(this); // (spielt man woanders weiter, kommen z. B. die Hoftiere erst hier aus dem Start-Atlas)
       this.setupAssets();
       diagMark('group-done', { group: current });
       loaded.add(current);
@@ -843,8 +857,9 @@ export default class BootScene extends Phaser.Scene {
   // alle Bilder und Töne in die Warteschlange des Laders, für die want(key, sound) zutrifft
   queueAssets(want) {
     const load = {
-      image: (key, url, ...args) => want(key) && this.load.image(key, webpUrl(url), ...args),
-      spritesheet: (key, url, ...args) => want(key) && this.load.spritesheet(key, webpUrl(url), ...args),
+      // (liegt ein Bild in einem Atlas, kommt es von dort, siehe src/atlas.js)
+      image: (key, url, ...args) => want(key) && (fromAtlas(key, webpUrl(url), 'image') || this.load.image(key, webpUrl(url), ...args)),
+      spritesheet: (key, url, cfg, ...args) => want(key) && (fromAtlas(key, webpUrl(url), 'spritesheet', cfg) || this.load.spritesheet(key, webpUrl(url), cfg, ...args)),
       audio: (key, ...args) => want(key, true) && this.load.audio(key, ...args),
     };
     for (const key of [...PIXEL_ART, ...ITEMS]) load.image(key, `assets/${TEST_ART[key] ?? (this.useHd(key) ? `${HD_DIR}/${key}` : key)}.png`);
@@ -1115,6 +1130,7 @@ export default class BootScene extends Phaser.Scene {
     load.audio('car', 'assets/sounds/car.wav'); // Auto fährt los (Schnellreise)
     // Tierrufe beim Fangen; Tierarten ohne Eintrag bleiben still
     for (const [species, file] of Object.entries(ANIMAL_SOUNDS)) load.audio(`animal_${species}`, `assets/sounds/${file}`);
+    queueAtlasSheets(this.load); // die Atlas-Blätter für die Bilder, die von dort kommen
   }
 
   // nach dem Laden: Bilder vorbereiten, Animationen anlegen. Läuft nach jedem Ladeschritt (siehe loadRest): nur für die

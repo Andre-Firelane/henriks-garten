@@ -41,6 +41,8 @@ export function isEventsOpen() {
 }
 
 // Vorschaubilder aus den vorhandenen Sprites: [Bild, Breite, Höhe eines Frames, Frame, Größe, links, unten, Anzahl Frames (4)]
+// Bilder der Vorschaubildchen (für den Portal-Build, siehe tools/portal.mjs)
+export const thumbImages = () => Object.values(THUMBS).flat().map((p) => p[0]).filter((img) => img !== 'emoji');
 const THUMBS = {
   babies: [
     ['sheep', 80, 88, 0, 0.62, 6, 10],
