@@ -1,7 +1,8 @@
 // Sprechblasen für Mavi (und Mr. Nuggets im Expeditions-Camp, opts.name): über ihrem Kopf (say) oder klein am Bildschirmrand mit ihrem Gesicht (sayToast), wenn sie
 // gerade nicht zu sehen ist. Der Text erscheint Buchstabe für Buchstabe; Antippen (irgendwo) oder eine beliebige Taste
 // zeigt ihn ganz bzw. die nächste Seite (unten in der Blase steht, wie es weitergeht). Solange die Blase offen ist, läuft
-// die Spielfigur nicht.
+// die Spielfigur nicht – außer auf einer freien letzten Seite (opts.free): die hält nicht an, bleibt ein paar Sekunden
+// stehen und geht von selbst weg (Mavis Begrüßung: nur die erste Blase muss man wegklicken).
 import { tr } from '../i18n.js';
 import { isTouch } from './touch.js';
 
@@ -11,7 +12,7 @@ const TOAST_TIME = 6500; // so lange bleibt die kleine Blase am Rand (Millisekun
 let bubble = null;
 let catcher = null;
 let toastEl = null;
-let state = null; // { pages, page, shown, timer, onDone, name, choices }
+let state = null; // { pages, page, shown, timer, onDone, onClose, name, choices, free, freeNow, closeTimer }
 let toastTimer = null;
 let toastQueue = []; // weitere Sätze für die kleine Blase am Rand (einer nach dem anderen)
 
@@ -34,7 +35,7 @@ function ensure() {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!state || e.repeat || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+      if (!state || state.freeNow || e.repeat || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
       e.preventDefault();
       e.stopPropagation();
       // Frage mit Knöpfen (letzte Seite, ganz zu sehen): E/Enter/J/Y = erster Knopf, Esc/N = zweiter
@@ -64,17 +65,27 @@ function ensure() {
   });
 }
 
+// hält die Blase das Spiel an? (nicht auf einer freien letzten Seite)
 export function isSpeaking() {
+  return !!state && !state.freeNow;
+}
+
+// ist eine Blase über dem Kopf zu sehen (auch eine freie)?
+export function speechShown() {
   return !!state;
 }
 
 // pages: Texte (je eine Seite); onDone nach der letzten. opts.name: wer spricht (sonst Mavi); opts.choices: Knöpfe auf der
-// letzten Seite (z. B. Ja/Nein) – dann bekommt onDone die Nummer des Knopfs, und nur ein Knopf schließt die Blase
+// letzten Seite (z. B. Ja/Nein) – dann bekommt onDone die Nummer des Knopfs, und nur ein Knopf schließt die Blase.
+// opts.free: die letzte Seite hält das Spiel nicht an (onDone kommt, sobald sie erscheint) und geht so viele
+// Millisekunden nach dem letzten Buchstaben von selbst weg. opts.onClose: wenn die Blase verschwindet
 export function say(pages, onDone = null, opts = {}) {
   ensure();
   hideToast();
   clearInterval(state?.timer);
-  state = { pages, page: 0, shown: 0, timer: null, onDone, name: opts.name ?? 'Mavi', choices: opts.choices ?? null };
+  clearTimeout(state?.closeTimer);
+  state?.onClose?.();
+  state = { pages, page: 0, shown: 0, timer: null, onDone, onClose: opts.onClose ?? null, name: opts.name ?? 'Mavi', choices: opts.choices ?? null, free: opts.choices ? 0 : opts.free ?? 0, freeNow: false, closeTimer: null };
   bubble.classList.add('show');
   catcher.classList.add('show');
   showPage();
@@ -87,17 +98,30 @@ function showPage() {
   const hint = isTouch()
     ? tr(last ? 'Antippen zum Schließen' : 'Zum Weiterlesen antippen', last ? 'Tap to close' : 'Tap to continue')
     : tr(last ? 'Schließen mit beliebiger Taste' : 'Weiter mit beliebiger Taste', last ? 'Press any key to close' : 'Press any key to continue');
+  const free = last && !!state.free;
+  if (free) {
+    // freie letzte Seite: man läuft schon, Tasten und Tippen gehen ans Spiel (nur die Blase selbst schließt beim Antippen)
+    state.freeNow = true;
+    catcher.classList.remove('show');
+    const done = state.onDone;
+    state.onDone = null;
+    done?.();
+    if (!state?.freeNow) return; // (onDone hat schon eine neue Blase geöffnet)
+  }
   const buttons = last && state.choices ? `<span class="speech-choices">${state.choices.map((c, i) => `<button type="button" data-choice="${i}">${c}</button>`).join('')}</span>` : '';
   bubble.classList.toggle('ask', !!buttons);
-  bubble.innerHTML = `<b class="speech-name">${state.name}</b><span class="speech-text"></span>${buttons}${buttons ? '' : `<span class="speech-more">${hint} ${last ? '' : '▶'}</span>`}`;
+  bubble.innerHTML = `<b class="speech-name">${state.name}</b><span class="speech-text"></span>${buttons}${buttons || free ? '' : `<span class="speech-more">${hint} ${last ? '' : '▶'}</span>`}`;
   const el = bubble.querySelector('.speech-text');
   clearInterval(state.timer);
+  // nach der vergangenen Zeit (nicht je Tick ein Buchstabe: auf einem ausgelasteten Gerät kommen die Ticks seltener)
+  const start = performance.now();
   state.timer = setInterval(() => {
-    state.shown = Math.min(text.length, state.shown + 1);
+    state.shown = Math.min(text.length, Math.max(state.shown, Math.floor(((performance.now() - start) * CHARS_PER_SECOND) / 1000)));
     el.textContent = text.slice(0, state.shown);
     if (state.shown >= text.length) {
       clearInterval(state.timer);
       bubble.classList.add('done');
+      if (free) autoClose();
     }
   }, 1000 / CHARS_PER_SECOND);
   bubble.classList.remove('done');
@@ -120,11 +144,14 @@ function choose(i) {
 export function speechNext() {
   if (!state) return;
   const text = state.pages[state.page];
-  if (state.shown < text.length) {
+  // mit freier letzter Seite (Begrüßung): ein Klick blättert gleich weiter, auch wenn der Text noch läuft
+  const skip = state.free && !state.freeNow && state.page < state.pages.length - 1;
+  if (state.shown < text.length && !skip) {
     clearInterval(state.timer);
     state.shown = text.length;
     bubble.querySelector('.speech-text').textContent = text;
     bubble.classList.add('done');
+    if (state.freeNow) autoClose();
     return;
   }
   if (state.page < state.pages.length - 1) {
@@ -138,10 +165,20 @@ export function speechNext() {
   done?.();
 }
 
+// freie letzte Seite: nach state.free Millisekunden von selbst schließen
+function autoClose() {
+  const s = state;
+  clearTimeout(s.closeTimer);
+  s.closeTimer = setTimeout(() => state === s && closeSpeech(), s.free);
+}
+
 export function closeSpeech() {
   if (!state) return;
   clearInterval(state.timer);
+  clearTimeout(state.closeTimer);
+  const onClose = state.onClose;
   state = null;
+  onClose?.();
   bubble.classList.remove('show');
   catcher.classList.remove('show');
 }

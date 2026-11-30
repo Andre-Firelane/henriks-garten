@@ -170,3 +170,14 @@ Erreichte Trophäen zählen auch in der Statistik (sessions.js).
 ## Offene Fragen
 
 - Wie groß ist das Haus innen, reicht der Platz zum Einrichten, oder wird der Raum größer?
+
+## Umbau 30.11.2026 (Qualität, siehe docs/plan-qualitaet.md)
+
+- **Park-Fassade kleiner**: 6 x 5 Kacheln (tx 27–32, ty 32–36 im Tierpark), Tür weiter bei tx 29–30, zwei Kacheln weiter
+  hinten; davor ein Vorplatz (Brunnen, Bänke, Blumen). Dach: `officeRoof(6, 5)`, `ROOF_ANCHOR.office = [187, 90]`.
+- **Raum kleiner**: innen 8 x 6 (tx 1–8, ty 1–6), Tür unten bei tx 4–5. Möbel älterer Spielstände, die nicht mehr passen,
+  wandern beim Aufbau zurück in die Bauen-Leiste (returnDecor in map.js); ein Computer außerhalb rückt an seinen Platz.
+- **Grundausstattung** steht von Anfang an (`HOUSE_START` in decor.js): Computer mit Stuhl, Sofa, Teppich, Tisch, Sessel,
+  Monstera, Strelitzie. Ältere Spielstände bekommen sie einmal dazu, wo Platz ist (`houseKit`).
+- **Erst später offen**: Tür zu bis zur Aufgabe „babies“ (`HOUSE_OPENS` in story.js), ohne Schild, Absperrung und Hinweis;
+  das Schild erscheint von selbst, sobald es offen ist.

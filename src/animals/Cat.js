@@ -1,5 +1,9 @@
-// Katze: draußen wie jedes andere Tier. Im Katzenhaus springt sie ab und zu auf einen freien Kratzbaum,
-// rollt sich auf dem Kissen oben zusammen und schläft (Zzz); danach springt sie wieder herunter.
+// Katze: Im Katzenhaus springt sie ab und zu auf einen freien Kratzbaum, rollt sich auf dem Kissen oben zusammen und
+// schläft (Zzz); danach springt sie wieder herunter.
+// Draußen spielt sie Verstecken (docs/plan-wiese.md): Sie sitzt hinter einem Busch, nur ihr Schwanz schaut oben heraus
+// (Ausschnitt der Steh-Animation, er schwingt), und der Busch raschelt ab und zu. Kommt man nah, huscht sie zum nächsten
+// Busch; nach HIDE_HOPS Verstecken bleibt sie draußen sitzen und lässt sich fangen. Ohne Busch in der Nähe läuft sie wie
+// jedes andere Tier herum.
 import Phaser from 'phaser';
 import Animal, { SPRITE_SINK } from './Animal.js';
 import { tileToWorld } from '../world/iso.js';
@@ -15,6 +19,23 @@ const JUMP_SPOTS = [[0, 14], [-20, 10], [20, 10], [-20, -10], [20, -10]];
 const JUMP_MS = 280;
 const ZZZ_EVERY = 1.2;
 const SLEEP_ORIGIN_Y = 56 / 60; // Bild "cat_sleep"
+
+// Verstecken draußen
+const HIDE_SEARCH = 4.5; // so weit (Kacheln) sucht sie einen Busch (nicht zu weit: das Hinterherlaufen soll kurz bleiben)
+const HIDE_HOPS = 2; // so oft wechselt sie das Versteck, dann bleibt sie draußen
+const REVEAL_DIST = 52; // so nah (Pixel, Kachel-Proportionen) heran, dann huscht sie weiter bzw. kommt heraus
+const HOP_SPEED = 2.6; // so viel schneller als sonst huscht sie zum nächsten Busch
+const RUSTLE_EVERY = [2.5, 5]; // so oft raschelt ihr Busch (Sekunden)
+// was oben aus dem Busch schaut (Ausschnitt der Steh-Animation, Bild 72×80: x, y, Breite, Höhe), wie hoch sie dafür sitzt
+// und wie weit nach rechts (Pixel): bei den getigerten, grauen und schwarzen Katzen der aufgestellte Schwanz (er schwingt),
+// bei der Glöckchen-Katze (ihr Schwanz liegt flauschig am Körper) die Ohren mit der Schleife. Die Farbe ist immer die der
+// Katze selbst (es ist ihr eigenes Bild)
+const PEEK = {
+  tail: { crop: [8, 4, 26, 50], rise: 9, shift: 7 },
+  cat2: { crop: [41, 16, 27, 26], rise: 5, shift: -9 },
+};
+const OUT_SIT = 6; // so lange (Sekunden) bleibt sie danach sitzen, bevor sie wieder herumläuft
+const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 2);
 
 export default class Cat extends Animal {
   constructor(scene, x, y, allAnimals) {
@@ -41,6 +62,10 @@ export default class Cat extends Animal {
   }
 
   updateFree(dt, player) {
+    if (this.state === 'wild') {
+      const hide = this.updateHide(dt, player);
+      if (hide !== null) return hide;
+    }
     if (this.state !== 'penned') return super.updateFree(dt, player);
     this.penTime = (this.penTime ?? Phaser.Math.FloatBetween(2, ROAM_TIME[1])) - dt;
     if (this.jumping) return false;
@@ -177,12 +202,112 @@ export default class Cat extends Animal {
     super.catch();
   }
 
+  // ein freier Busch in der Nähe (Kacheln, siehe GardenScene.catBushes); away: möglichst weit weg von diesem Punkt
+  freeBush(except = null, away = null) {
+    const bushes = (this.scene.catBushes?.() ?? []).filter((b) => b !== except && (!b.cat || b.cat === this) && Math.hypot(b.x - this.x, (b.y - this.y) * 2) < HIDE_SEARCH * 64);
+    if (!bushes.length) return null;
+    const score = (b) => (away ? -dist(b, away) : Math.hypot(b.x - this.x, (b.y - this.y) * 2));
+    return bushes.sort((a, b) => score(a) - score(b))[0];
+  }
+
+  // Verstecken draußen; gibt zurück, ob sie sich bewegt (oder null: kein Versteckspiel, normal weiter)
+  updateHide(dt, player) {
+    if (this.hideDone) {
+      if (this.sitTime > 0) {
+        this.sitTime -= dt;
+        this.dirX = 0;
+        this.dirY = 0;
+        if (Math.abs(player.x - this.x) > 4) this.faceX = player.x < this.x ? -1 : 1; // schaut zum Spieler
+        return false;
+      }
+      return null;
+    }
+    if (!this.hide) {
+      const bush = this.freeBush();
+      if (!bush) {
+        this.hideDone = true;
+        return null;
+      }
+      bush.cat = this;
+      this.hide = { bush, hops: HIDE_HOPS, phase: 'hidden', rustle: Phaser.Math.FloatBetween(0.5, RUSTLE_EVERY[1]) };
+      this.x = bush.x;
+      this.y = bush.y;
+    }
+    const h = this.hide;
+    if (h.phase === 'run') {
+      const d = Math.hypot(h.bush.x - this.x, h.bush.y - this.y);
+      if (d < 6) {
+        this.x = h.bush.x;
+        this.y = h.bush.y;
+        h.phase = 'hidden';
+        h.rustle = RUSTLE_EVERY[0];
+        this.scene.rustleBush?.(h.bush);
+        return false;
+      }
+      const step = Math.min(d, this.kind.speed * HOP_SPEED * dt);
+      this.x += ((h.bush.x - this.x) / d) * step;
+      this.y += ((h.bush.y - this.y) / d) * step;
+      if (Math.abs(h.bush.x - this.x) > 2) this.faceX = h.bush.x < this.x ? -1 : 1;
+      this.faceY = h.bush.y < this.y ? -1 : 1;
+      return true;
+    }
+    // versteckt: ab und zu raschelt der Busch; kommt man nah, huscht sie weiter oder kommt heraus
+    h.rustle -= dt;
+    if (h.rustle <= 0) {
+      h.rustle = Phaser.Math.FloatBetween(...RUSTLE_EVERY);
+      this.scene.rustleBush?.(h.bush);
+    }
+    if (dist(this, player) >= REVEAL_DIST) return false;
+    this.scene.rustleBush?.(h.bush);
+    const next = h.hops > 0 ? this.freeBush(h.bush, player) : null;
+    h.bush.cat = null;
+    if (next) {
+      next.cat = this;
+      h.bush = next;
+      h.hops--;
+      h.phase = 'run';
+      return true;
+    }
+    // genug versteckt: neben dem Busch sitzen bleiben (jetzt lässt sie sich fangen)
+    const side = player.x < this.x ? 1 : -1;
+    this.x += side * 20;
+    this.y += 8;
+    this.hide = null;
+    this.hideDone = true;
+    this.sitTime = OUT_SIT;
+    return false;
+  }
+
+  // versteckt oder auf dem Weg ins nächste Versteck: nicht zu fangen
+  canBeCaughtNow() {
+    if (this.hide) return false;
+    return super.canBeCaughtNow();
+  }
+
+  destroy() {
+    if (this.hide?.bush?.cat === this) this.hide.bush.cat = null;
+    super.destroy();
+  }
+
   restore(state) {
     this.resetPen();
     super.restore(state);
   }
 
   render(moving) {
+    // im Busch: nur der Schwanz schaut oben heraus (hinter dem Busch, schwingt mit der Steh-Animation)
+    if (this.hide?.phase === 'hidden') {
+      this.faceX = 1;
+      this.faceY = 1;
+      super.render(false);
+      const peek = this.skin?.startsWith('cat2') ? PEEK.cat2 : PEEK.tail;
+      this.sprite.setCrop(...peek.crop);
+      this.sprite.setPosition(this.x + peek.shift, this.y - peek.rise);
+      this.sprite.setDepth(this.y - 1);
+      this.shadow.setVisible(false);
+      return;
+    }
+    if (this.sprite.isCropped) this.sprite.setCrop();
     if (!this.sleeping) {
       // nach dem Schlafen zurück aufs normale Bild (eine Animation setzt ihr Bild selbst, siehe Animal.render)
       const key = this.sprite.texture.key;

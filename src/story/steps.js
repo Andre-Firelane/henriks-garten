@@ -126,8 +126,8 @@ export const STEPS = [
     done: (game) => all(game, MEADOW),
     intro: [
       tr('Jetzt wird es etwas kniffliger: Fang zwei Katzen, zwei Frösche und zwei Schmetterlinge.', 'Now it gets a little trickier: catch two cats, two frogs and two butterflies.'),
-      tr('Katzen sind flinker als Schafe – lauf ihnen einfach hinterher. Frösche sitzen meistens am Wasser.', 'Cats are quicker than sheep – just run after them. Frogs mostly sit near the water.'),
-      tr('Schmetterlinge fliegen weg, wenn du hinläufst. Für sie brauchst du den Kescher – er liegt im Regal in der Hütte!', 'Butterflies fly away when you walk up to them. For them you need the net – it’s on the shelf in the hut!'),
+      tr('Katzen verstecken sich gern im Gebüsch – achte aufs Rascheln. Frösche hüpfen übers Wasser, am Ufer kannst du sie fangen.', 'Cats like to hide in bushes – watch for the rustling. Frogs hop across the water – you can catch them on the shore.'),
+      tr('Schmetterlinge fängst du nur mit dem Kescher, und nur wenn sie sitzen. Bleib kurz auf Abstand, dann landen sie. Der Kescher liegt im Regal in der Hütte!', 'You can only catch butterflies with the net, and only while they sit. Keep your distance for a moment and they’ll land. The net is on the shelf in the hut!'),
     ],
     already: [tr('Oh, du hast ja schon Katzen, Frösche und Schmetterlinge gefangen – klasse!', 'Oh, you’ve already caught cats, frogs and butterflies – brilliant!')],
     outro: [tr('Wunderbar! Jetzt fahr mit deinen Tieren zurück in den Tierpark – ich komme mit.', 'Wonderful! Now drive back to the zoo with your animals – I’ll come along.')],

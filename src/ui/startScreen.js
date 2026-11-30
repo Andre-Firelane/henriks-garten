@@ -1,5 +1,6 @@
 // Startbildschirm: letzten Stand weiterspielen, neues Spiel beginnen oder (nur mit ?test) ein Test-Spiel (speichert nie,
-// der echte Spielstand bleibt unberührt). Ein neues Spiel löscht den alten Stand erst nach einer Rückfrage.
+// der echte Spielstand bleibt unberührt). Neue Spieler (kein Spielstand) sehen ihn nicht, sie starten gleich ein neues
+// Spiel; erreichbar bleibt er über das Menü im Spiel („Startbildschirm“). Ein neues Spiel löscht den alten Stand erst nach einer Rückfrage.
 // Unten wählt man die Sprache (Deutsch oder Englisch); das lädt die Seite neu. Daneben klappen kleine Links Impressum und
 // Datenschutz auf (Texte in privacy.js).
 // Darunter öffnet ein Link das Postfach (Nachricht an den Entwickler, wie im Menü; roter Punkt bei einer neuen Antwort).
@@ -25,12 +26,23 @@ function savedText(s) {
   return `${LEVELS[s.level]?.name ?? ''} · ${day} ${tr('um', 'at')} ${time}`;
 }
 
+// neues Spiel: alter Stand weg, frischer Spielstand (auch für neue Spieler ganz ohne Startbildschirm, siehe BootScene)
+export function startNewGame() {
+  deleteSave();
+  resetGame();
+  startSession('new');
+}
+
+// Startbildschirm nötig? Nur für Rückkehrer (es gibt einen Spielstand) und mit ?test (Test-Spiel); neue Spieler landen
+// direkt im Spiel (CrazyGames: höchstens ein Klick bis zum Spielen, siehe docs/plan-qualitaet.md)
+export const needsStartScreen = () => TEST_BUTTON || !!readSave();
+
 // onStart(data): startet das Spiel mit diesen Daten für die Szene ({ level } beim Weiterspielen)
 export function openStartScreen(onStart) {
   panel = document.getElementById('start');
   const s = readSave();
   panel.innerHTML = `<div class="start-box">
-      <img class="start-logo" src="assets/logo.png" alt="My Little Zoo">
+      <img class="start-logo" src="assets/logo.webp" alt="My Little Zoo">
       <button class="start-btn" data-act="continue"${s ? '' : ' disabled'}>${tr('Weiterspielen', 'Continue')}<small>${s ? savedText(s) : tr('noch kein Spielstand', 'no saved game yet')}</small></button>
       <button class="start-btn" data-act="new">${tr('Neues Spiel', 'New game')}</button>
       <div class="start-ask">
@@ -74,9 +86,7 @@ export function openStartScreen(onStart) {
     } else if (act === 'new' && s) panel.classList.add('asking');
     else if (act === 'new-no') panel.classList.remove('asking');
     else if (act === 'new' || act === 'new-yes') {
-      deleteSave();
-      resetGame();
-      startSession('new');
+      startNewGame();
       start({});
     } else if (act === 'test') {
       save.testMode = true;

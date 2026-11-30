@@ -2269,13 +2269,13 @@ const sprites = {
   'planks_forest.png': hutFloor('forest'),
   'planks_savanna.png': hutFloor('savanna'),
   'planks_asia.png': hutFloor('asia'),
-  // Haupthaus im Tierpark (9 x 8 Kacheln)
+  // Haupthaus im Tierpark (6 x 5 Kacheln; bis 30.11.2026 9 x 8, das Innere ist ein eigenes Level)
   'hutwall_office_x.png': officeWall(),
   'hutwall_office_y.png': officeWall().flipped(),
   'post_hutwall_office.png': officePost(),
   'gate_door_office_x.png': officeWall(true),
   'gate_door_office_y.png': officeWall(true).flipped(),
-  'hutroof_office.png': officeRoof(9, 8),
+  'hutroof_office.png': officeRoof(6, 5),
   'floor_office.png': officeFloor(),
   'office_desk.png': officeDesk(),
   'office_chair.png': officeChair(),

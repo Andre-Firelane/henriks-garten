@@ -2,6 +2,7 @@
 // Aktionsknopf rechts unten (zeigt das getragene Werkzeug) und Menü-Knopf oben rechts.
 // Erscheint erst, wenn der Bildschirm berührt wird; am PC mit Tastatur ändert sich nichts.
 import { tr } from '../i18n.js';
+import { PORTAL } from '../portal.js';
 
 const RADIUS = 55; // so weit (CSS-Pixel) lässt sich der Knopf des Joysticks ziehen
 const DEADZONE = 0.15; // kleine Ausschläge zählen nicht
@@ -45,8 +46,9 @@ export function setupTouchControls() {
   // Vollbild: Chrome erlaubt es erst beim Loslassen des Fingers (touchend), nicht beim Aufsetzen.
   // Bei jedem Tippen erneut versuchen, falls das Vollbild verlassen wurde – außer man hat es mit dem Knopf selbst beendet.
   // Der Knopf oben rechts schaltet um: Vollbild an bzw. wieder aus.
+  // Im CrazyGames-Portal kein eigenes Vollbild (verboten: das Portal hat seinen eigenen Knopf), weder Knopf noch Antippen
   const root = document.documentElement;
-  const request = root.requestFullscreen?.bind(root) ?? root.webkitRequestFullscreen?.bind(root);
+  const request = PORTAL ? null : root.requestFullscreen?.bind(root) ?? root.webkitRequestFullscreen?.bind(root);
   const isFull = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
   let leftOnPurpose = false; // mit dem Knopf beendet: dann nicht bei jedem Tippen wieder ins Vollbild
   const enterFullscreen = () => {

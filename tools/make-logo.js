@@ -1,4 +1,5 @@
-// Logo freistellen: Sprites/Logo.jpg (weißer Hintergrund) → public/assets/logo.png mit Transparenz.
+// Logo freistellen: Sprites/Logo.jpg (weißer Hintergrund) → public/assets/logo.png mit Transparenz (und logo.webp, die das
+// Spiel zeigt).
 // Aufruf: npm run logo
 //
 // Der weiße Hintergrund wird vom Bildrand aus entfernt (helle, ungesättigte Pixel). Dabei verschwindet auch der weiße
@@ -8,6 +9,7 @@
 import { PNG } from 'pngjs';
 import jpeg from 'jpeg-js';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 const INPUT = 'Sprites/Logo.jpg';
 const OUTPUT = 'public/assets/logo.png';
@@ -112,3 +114,6 @@ for (let y = 0; y < oh; y++) {
 }
 fs.writeFileSync(OUTPUT, PNG.sync.write(out));
 console.log(`${OUTPUT}: ${ow}x${oh} (aus ${cw}x${ch})`);
+// das Spiel zeigt die WebP-Fassung (ein Sechstel so groß, lädt ganz am Anfang mit der Ladeanzeige); braucht ffmpeg
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', OUTPUT, '-c:v', 'libwebp', '-quality', '90', OUTPUT.replace(/\.png$/, '.webp')]);
+console.log(OUTPUT.replace(/\.png$/, '.webp'));

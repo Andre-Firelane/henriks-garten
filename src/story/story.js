@@ -55,8 +55,12 @@ export function storyAt(id) {
   return game.story.step >= i;
 }
 
+// das Haupthaus (Level house) öffnet sich erst mit dieser Aufgabe (vorher ist die Tür einfach zu, ohne Schild)
+const HOUSE_OPENS = 'babies';
+
 export function isUnlocked(level) {
   if (!game.story.locks) return true;
+  if (level === 'house') return storyAt(HOUSE_OPENS);
   const id = level === 'aquarium' ? 'park2' : level === 'park4' ? 'ice' : level; // die Eiswelt im Tierpark ist mit der Eiswelt offen
   return !LOCKABLE.includes(id) || game.story.unlocked.includes(id);
 }

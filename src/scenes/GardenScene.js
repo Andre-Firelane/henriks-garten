@@ -94,7 +94,7 @@ import Orangutan, { WAVE_DIST } from '../animals/Orangutan.js';
 import Macaque from '../animals/Macaque.js';
 import Cat from '../animals/Cat.js';
 import Fox from '../animals/Fox.js';
-import Sheep from '../animals/Sheep.js';
+import Sheep, { makeFlock } from '../animals/Sheep.js';
 import Koi from '../animals/Koi.js';
 import { afterPaint, hideLoading, setLoadingBackground, setLoadingProgress, showLoading } from '../ui/loading.js';
 import { EVENT_GROUPS, groupOfKey, groupsLoaded, levelGroups, whenGroupsLoaded } from './BootScene.js';
@@ -102,7 +102,7 @@ import ReefFish from '../animals/ReefFish.js';
 import AngelFish from '../animals/AngelFish.js';
 import FishShadows from '../world/FishShadows.js';
 import FishBucket from '../world/FishBucket.js';
-import { fishFrame, fishKind, fishRank, fishTank } from '../world/fishing.js';
+import { RARITY_LOOK, fishFrame, fishKind, fishRank, fishTank } from '../world/fishing.js';
 import Piranha from '../animals/Piranha.js';
 import Iguana from '../animals/Iguana.js';
 import Beaver from '../animals/Beaver.js';
@@ -194,6 +194,7 @@ import { blockedAt } from '../world/collision.js';
 import Pickup from '../world/Pickup.js';
 import { roundedTexture } from '../world/roundedTiles.js';
 import { HD, HD_DIR, hdScale, uiImg } from '../world/hd.js';
+import { addMapSurround } from '../world/mapEdge.js';
 import Net from '../tools/Net.js';
 import Lasso from '../tools/Lasso.js';
 import TrapTool from '../tools/TrapTool.js';
@@ -323,7 +324,7 @@ const CATCH_TIPS = {
   koi: tr('Streu am Ufer Fischfutter ins Wasser – dann kommen sie hoch und schnappen. Schnell keschern!', 'Scatter fish food into the water from the shore – they come up and snap at it. Net them quickly!'),
   reeffish: tr('Im Riff. Kommst du zu nah, flüchten sie – schwimm hinterher, du bist schneller. Im Aquarium ziehen sie in die Becken.', 'In the reef. If you get too close, they flee – swim after them, you are faster. At the aquarium they move into the tanks.'),
   seahorse: tr('Versteckt sich in den Korallen. Steigen Bläschen auf, schaut es gleich heraus – dann schnell keschern!', 'Hides in the corals. When bubbles rise, it peeks out – then net it quickly!'),
-  butterfly: tr('Auf der Wiese bei den Blumen. Im Flug sind sie scheu – sitzt einer auf einer Blüte, schleich dich an und nimm den Kescher! Im Tierpark flattern sie frei herum.', 'On the meadow near the flowers. In flight they are shy – when one sits on a blossom, sneak up and use the net! In your zoo they flutter around freely.'),
+  butterfly: tr('Auf der Wiese bei den Blumen. Im Flug entwischt er dir immer. Bleib kurz auf Abstand: Dann sinkt er tiefer und setzt sich auf eine Blüte. Jetzt anschleichen und keschern! Im Tierpark flattern sie frei herum.', 'On the meadow near the flowers. In flight it always gets away. Keep your distance for a moment: it flies lower and settles on a blossom. Now sneak up and use the net! In your zoo they flutter around freely.'),
   hippo: tr('Nur bei Starkregen in der Savanne. Im Wasser siehst du nur Augen und Ohren – warte, bis es zum Grasen ans Ufer kommt, und fang es mit dem Lasso, bevor es zurück ins Wasser trottet.', 'Only during heavy rain in the savanna. In the water you only see eyes and ears – wait until it comes ashore to graze and catch it with the lasso before it trots back into the water.'),
   tapir: tr('Im Dschungel am Fluss. Meist grast er lange am Ufer – kommst du mit leeren Händen, trottet er zurück ins Wasser. Brich am Futterstrauch einen Blätterzweig ab: Mit dem Zweig in der Hand bleibt er stehen, und du kannst ihn füttern.', 'In the jungle by the river. It usually grazes on the bank for a long time – if you come empty-handed, it trots back into the water. Break a leafy branch off a fodder bush: with the branch in your hand it stays put and you can feed it.'),
   hedgehog: tr('Im Wald, vor allem im Eichenhain. Er versteckt sich in einem Laubhaufen – raschelt einer, sitzt ein Igel darin. Schüttel Eicheln aus einer großen Eiche und leg sie direkt daneben: Dann kommt er heraus und frisst. Jetzt mit dem Kescher fangen oder einfach berühren!', 'In the forest, mostly in the oak grove. It hides in a leaf pile – if one rustles, a hedgehog is inside. Shake acorns from a big oak and put them right next to it: it comes out and eats. Now catch it with the net or just touch it!'),
@@ -390,7 +391,7 @@ const CATCH_TIPS_SHORT = {
   koi: tr('Fischfutter ins Wasser streuen, dann keschern.', 'Scatter fish food, then net them.'),
   reeffish: tr('Hinterherschwimmen – du bist schneller!', 'Swim after them – you are faster!'),
   seahorse: tr('Steigen Bläschen auf, schnell keschern!', 'When bubbles rise, net it quickly!'),
-  butterfly: tr('Sitzt er auf einer Blüte: anschleichen, keschern!', 'When it sits on a flower: sneak up, net it!'),
+  butterfly: tr('Im Flug entwischt er. Kurz weggehen – dann landet er!', 'It escapes in flight. Step back – then it lands!'),
   hippo: tr('Grast es am Ufer: schnell das Lasso!', 'When it grazes ashore: quick, the lasso!'),
   tapir: tr('Mit einem Blätterzweig füttern.', 'Feed it a leafy branch.'),
   hedgehog: tr('Eicheln neben den raschelnden Laubhaufen legen.', 'Put acorns next to the rustling leaf pile.'),
@@ -625,7 +626,7 @@ const TANK_FISH_SCALE = 0.5; // so klein sind sie dort
 const TANK_TOP = 120; // Oberkante der Glaswände (Bild "hutwall_tank")
 const TANK_WATER_UP = 112; // Höhe der Wasseroberfläche (knapp unter der Oberkante der 120 Pixel hohen Glaswände)
 // obere Ecke der Grundfläche im Dachbild, falls nicht wie bei den Hütten (siehe officeRoofAnchor in tools/make-sprites.js)
-const ROOF_ANCHOR = { office: [283, 90] }; // Glasdach: auch von außen halb durchsichtig, damit man die Katzen sieht
+const ROOF_ANCHOR = { office: [187, 90] }; // (Haupthaus im Park, 6 x 5 Kacheln) // Glasdach: auch von außen halb durchsichtig, damit man die Katzen sieht
 const BOAT_BOB = 3; // so weit schaukelt das U-Boot in der Unterwasserwelt auf und ab (Pixel)
 const SEA_TINT = [0x1a7ad0, 0.24]; // blaue Tönung über allem unter Wasser
 const SEA_BUBBLES = 260; // alle so viele Millisekunden steigt irgendwo im Bild ein Bläschen auf
@@ -723,6 +724,21 @@ const BEAVER_HINT_DIST = 240; // so nah muss ein großer Stock sein, dann schweb
 const FED_NEAR = 260; // so nah (Kachel-Proportionen, y doppelt) muss ein Tier fressen, damit geworfenes Futter beim Tierfreund zählt
 const ENCOUNTER_FLEES = 2; // so oft darf es fliehen, dann kommt der Fang-Tipp einmal von selbst
 const SHEEP_QUEST = 3; // so viele Schafe verlangt Mavis erste Aufgabe
+const MEADOW_QUEST = STEPS.find((t) => t.id === 'meadow')?.wild ?? {}; // … und so viele Wiesentiere die zweite
+// Erster Besuch der Wiese (Mavis Schaf- und Wiesen-Aufgabe): alles steht an festen Plätzen, kein Zufall (docs/plan-wiese.md).
+// Die Schafherde grast auf der großen Wiese vor dem Auto (unten, man sieht sie beim Aussteigen); das zweite abgetrennte
+// Schaf ist der gefleckte Widder – so ist unter den ersten Tieren genau eins selten. Eine zweite Herde (nur normale
+// Schafe) und je ein Tier mehr, als die Aufgabe braucht, verteilen sich über die Karte, damit sie beim Erkunden nicht
+// leer ist (die zusätzlichen nur beim Ankommen, nicht nachgefüllt). Katzen, Frösche und Schmetterlinge an ihren Plätzen
+// (Kacheln; das Spiel sucht daneben eine freie Stelle). Andere Hoftiere gibt es auf dieser ersten Wiese nicht.
+const MEADOW_SCRIPT = {
+  sheep: { tx: 22, ty: 27 },
+  rareSheep: 'sheep2',
+  sheep2: { tx: 24, ty: 8, n: 3 }, // zweite Herde rechts oben zwischen den Blumen
+  cat: [{ tx: 30, ty: 25 }, { tx: 27, ty: 32 }, { tx: 12, ty: 5 }], // je in einem Busch (für das Verstecken)
+  frog: [{ tx: 4, ty: 12 }, { tx: 16, ty: 15 }, { tx: 33, ty: 27 }], // die zwei Seen oben, der dritte am See rechts unten
+  butterfly: [{ tx: 16, ty: 13 }, { tx: 12, ty: 14 }, { tx: 18, ty: 11 }, { tx: 23, ty: 6 }],
+};
 const TUT_SHEEP = 2; // bei Mavis Schaf-Aufgabe grasen auf der Wiese immer so viele Schafe ...
 const TUT_SHEEP_R = 360; // ... so nah am Auto ...
 // große Bilder in der Oberfläche (Möbel, Bett, Hochstand): im Portal immer die Handy-Fassung (dort gibt es nur hd2/)
@@ -831,7 +847,12 @@ const FAN_R = 42; // Tierfreunde im offenen Bereich: so weit von Henrik ...
 const FAN_STEP = 0.8; // ... und so weit (Bogenmaß) nebeneinander im Fächer
 const EXP_DAM_REOPEN = [6, 12]; // Expedition: so schnell (Sekunden) hat der Biberdamm wieder ein Loch
 const EXP_HOME_SECTION = { savanna: 'park2', asia: 'park3', jungle: 'park3', ice: 'park4', forest: 'park' };
-const unitOf = (a) => a.herd ?? a.colony ?? a.troop ?? a.school ?? a;
+const unitOf = (a) => a.herd ?? a.flock ?? a.colony ?? a.troop ?? a.school ?? a;
+// seltene Fellfarbe bzw. Gestalt (z. B. gefleckter Widder; häufige Fellfarben wie das schwarze Schaf zählen nicht)
+const isRareSkin = (species, skin) => {
+  const r = skin && skinInfo(species, skin);
+  return !!r && !r.common;
+};
 // Bild eines Tiers im Wagen (seltene Variante mit eigenem Bild bzw. eingefärbt)
 function wagonIcon(a) {
   const info = a.skin ? skinInfo(a.species, a.skin) : null;
@@ -1069,6 +1090,15 @@ function tankOf(tanks, s) {
   return tanks.find((t) => tx >= t.tx0 && tx <= t.tx1 && ty >= t.ty0 && ty <= t.ty1);
 }
 
+// Knöpfe oben erst bei Bedarf (CrazyGames: nicht alles ab der ersten Sekunde, siehe docs/plan-qualitaet.md):
+// Bauen ab Mavis Buden-Aufgabe, Events ab den Tierbabys, Glücksbringer ab dem ersten gefundenen. Ohne Tutorial
+// (übersprungen) gleich alle
+const HUD_FROM = { build: 'stands', events: 'babies' };
+function hudShown(id) {
+  if (id === 'charms') return !game.story.locks || (game.charms?.owned?.length ?? 0) > 0;
+  return !game.story.locks || storyAt(HUD_FROM[id]);
+}
+
 export default class GardenScene extends Phaser.Scene {
   constructor() {
     super('Garden');
@@ -1076,6 +1106,9 @@ export default class GardenScene extends Phaser.Scene {
 
   // data.level: welches Level; data.arrive: Ankunftskachel nach einem Übergang
   create(data = {}) {
+    // (die Szene wird beim Gebietswechsel wiederverwendet: Listen des alten Gebiets vergessen)
+    this.catBushList = null; // Verstecke der Katzen (catBushes)
+    this.frogShoreSpots = null; // Uferstellen der Frösche (Frog.shoreSpots)
     // Startlevel lässt sich zum Ausprobieren auch über die Adresse wählen, z. B. ?level=forest (sonst geht es im Tierpark vor dem Haupthaus los)
     const urlLevel = new URLSearchParams(location.search).get('level');
     setLevel(data.level ?? (LEVELS[urlLevel] ? urlLevel : 'park'));
@@ -1271,6 +1304,9 @@ export default class GardenScene extends Phaser.Scene {
         }
       }
     }
+
+    // außerhalb der Karte: Boden und Pflanzen des Gebiets statt einer einfarbigen Fläche (siehe mapEdge.js)
+    addMapSurround(this, this.camBounds());
 
     this.cullables = this.children.list.slice(firstStatic).filter((o) => (o.type === 'Image' || o.type === 'Text') && !o.noCull);
     if (this.flowTiles.length) {
@@ -1495,14 +1531,18 @@ export default class GardenScene extends Phaser.Scene {
     this.nearCar = false;
 
     // Beschriftung über den Übergängen in andere Level
+    this.houseDoorLabels = [];
     for (const exit of EXITS) {
       // breite Türen (mehrere Übergangs-Kacheln nebeneinander) nur einmal beschriften
       if (EXITS.some((o) => o !== exit && o.to === exit.to && Math.abs(o.tx - exit.tx) + Math.abs(o.ty - exit.ty) === 1 && (o.tx < exit.tx || o.ty < exit.ty))) continue;
       const { x, y } = tileToWorld(exit.tx, exit.ty);
       const locked = !isUnlocked(exit.to);
-      if (locked) this.drawBarrier(exit);
-      this.add
-        .text(x, y - 34, locked ? `${exit.label} · ${tr('noch im Bau', 'under construction')}` : `${this.exitLabel(exit)} ▸`, {
+      // Haupthaus: vor der Freigabe (siehe HOUSE_OPENS in story.js) ist die Tür einfach zu, ohne Absperrung und ohne Schild;
+      // das Schild erscheint, sobald es offen ist (updateHouseDoor)
+      const door = exit.to === 'house';
+      if (locked && !door) this.drawBarrier(exit);
+      const label = this.add
+        .text(x, y - 34, locked && !door ? `${exit.label} · ${tr('noch im Bau', 'under construction')}` : `${this.exitLabel(exit)} ▸`, {
           fontFamily: 'Trebuchet MS, Arial',
           fontSize: '11px',
           fontStyle: 'bold',
@@ -1513,6 +1553,7 @@ export default class GardenScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(100000);
+      if (door) this.houseDoorLabels.push(label.setVisible(!locked));
     }
 
     const arrive = data.arrive ?? START;
@@ -1609,6 +1650,7 @@ export default class GardenScene extends Phaser.Scene {
     this.nearBush = null;
     this.stashedTool = null;
     this.tutSheepTimer = TUT_SHEEP_CHECK;
+    this.ensureMeadowScript(false); // erster Besuch der Wiese: feste Tiere statt Zufall
     this.ensureStorySheep(false);
     this.ensureStoryAnimals(false);
     this.spawnTimer = Phaser.Math.FloatBetween(...SPAWN_INTERVAL);
@@ -1742,6 +1784,7 @@ export default class GardenScene extends Phaser.Scene {
     const charmsBtn = document.getElementById('btn-charms');
     charmsBtn.innerHTML = `<span class="charms-icon">${CHARMS.clover.icon}</span><span class="btn-label">${tr('Glücksbringer', 'Lucky Charms')}</span>`;
     charmsBtn.setAttribute('aria-label', tr('Glücksbringer', 'Lucky Charms'));
+    charmsBtn.style.display = hudShown('charms') ? '' : 'none';
     charmsBtn.onclick = (e) => {
       e.stopPropagation();
       this.showCharms();
@@ -1750,7 +1793,7 @@ export default class GardenScene extends Phaser.Scene {
     const eventsBtn = document.getElementById('btn-events');
     eventsBtn.innerHTML = '<span class="charms-icon">🎉</span><span class="btn-label">Events</span>'; // auf dem Handy nur das Bild
     eventsBtn.setAttribute('aria-label', 'Events');
-    eventsBtn.classList.toggle('show', home || LEVEL_ID === ROOM);
+    eventsBtn.classList.toggle('show', (home || LEVEL_ID === ROOM) && hudShown('events'));
     eventsBtn.onclick = (e) => {
       e.stopPropagation();
       if (this.decor?.on) this.decor.toggle(); // (Setzen-Modus erst beenden)
@@ -1771,7 +1814,7 @@ export default class GardenScene extends Phaser.Scene {
     // Eisstand als Bild (public/assets/icon_build.png, eng zugeschnitten aus hd/icecream_stand; wie das Kleeblatt am Glücksbringer-Knopf); auf dem Handy nur das Bild
     decorBtn.innerHTML = `${iconImg('icon_build').replace('class="luck-img"', 'class="decor-icon"')}<span class="btn-label">${tr('Bauen', 'Build')}</span>`;
     decorBtn.setAttribute('aria-label', tr('Bauen', 'Build'));
-    decorBtn.classList.toggle('show', this.decor.enabled);
+    decorBtn.classList.toggle('show', this.decor.enabled && hudShown('build'));
     decorBtn.classList.remove('on');
     decorBtn.onclick = (e) => {
       e.stopPropagation();
@@ -2061,6 +2104,9 @@ export default class GardenScene extends Phaser.Scene {
     this.riding = false;
     this.updateMount();
     this.time.addEvent({ delay: 3000, loop: true, callback: () => this.updateTrophies() });
+    // Knöpfe oben erst bei Bedarf (siehe hudShown): erscheinen, sobald Mavis Aufgabe so weit ist bzw. der erste
+    // Glücksbringer da ist
+    this.time.addEvent({ delay: 500, loop: true, callback: () => this.updateHudButtons() });
     this.hud.onclick = () => this.showJournal('stats'); // Herzanzeige: gleich die Statistik (woher die Herzen kommen)
     touchHandlers.action = useTool;
     touchHandlers.tap = (cx, cy) => {
@@ -2074,12 +2120,8 @@ export default class GardenScene extends Phaser.Scene {
     touchHandlers.holdMove = (cx, cy) => this.decor?.dragMove(cx, cy);
     touchHandlers.holdEnd = (cx, cy) => this.decor?.dragEnd(cx, cy);
     touchHandlers.menu = () => this.openGameMenu();
-    cam.setBounds(
-      -MAP_H * (TILE_W / 2) - TILE_W,
-      -TILE_H * 3,
-      (MAP_W + MAP_H) * (TILE_W / 2) + TILE_W * 2,
-      (MAP_W + MAP_H) * (TILE_H / 2) + TILE_H * 4,
-    );
+    const b = this.camBounds();
+    cam.setBounds(b.x, b.y, b.width, b.height);
     cam.startFollow(this.player.sprite, true, 0.12, 0.12);
     // Blasen über Tieren und Besuchern (HTML) erst setzen, wenn die Kamera für dieses Bild nachgezogen hat; sonst hinken
     // sie beim Laufen einen Tick hinterher und zappeln
@@ -2088,6 +2130,16 @@ export default class GardenScene extends Phaser.Scene {
     // Pixel ein, das sieht wie Stottern aus (besonders beim Laufen genau nach links und rechts; zuerst in Unterwasserwelt,
     // Eiswelt und Savanne bemerkt, dann auch auf der Wiese und im Tierpark)
     cam.roundPixels = false;
+  }
+
+  // Kamerarahmen: das Rechteck um die Karte (Raute) mit etwas Rand
+  camBounds() {
+    return {
+      x: -MAP_H * (TILE_W / 2) - TILE_W,
+      y: -TILE_H * 3,
+      width: (MAP_W + MAP_H) * (TILE_W / 2) + TILE_W * 2,
+      height: (MAP_W + MAP_H) * (TILE_H / 2) + TILE_H * 4,
+    };
   }
 
   // Bogenbrücken: Bohlen als geschwungenes Band über dem Wasser, rote Geländer an beiden Seiten.
@@ -2705,6 +2757,7 @@ export default class GardenScene extends Phaser.Scene {
   // nicht aufeinander. Ihre Lebenszeit ist gestaffelt, damit sie nicht alle gleichzeitig verschwinden.
   spawnAnimals(arrive) {
     if (this.expMap) return this.expTopUp(arrive, false); // Expedition: die feste Tierliste der Map
+    if (this.meadowScript()) return; // erster Besuch der Wiese: nur die festgelegten Tiere (ensureMeadowScript)
     const taken = [arrive, ...TOOL_SPOTS];
     for (const pool of spawnPools(LEVEL)) {
       // bis die Plätze voll sind (Versuche, die nichts bringen – z. B. Tiger schon am Maximum –, zählen nicht als Platz)
@@ -2914,6 +2967,14 @@ export default class GardenScene extends Phaser.Scene {
           if (spot) group.push(this.createAnimal(species, spot.x, spot.y));
         }
       }
+      // Hoftiere: eine kleine Herde (Nachzügler, siehe Sheep.js)
+      if (SPECIES[species].flock) {
+        const more = Phaser.Math.Between(...SPECIES[species].flock) - 1;
+        for (let i = 0; i < more; i++) {
+          const spot = this.freeSpotNear(p.x, p.y, 40);
+          if (spot) group.push(this.createAnimal(species, spot.x, spot.y));
+        }
+      }
     }
     return this.finishSpawn(group, fadeIn);
   }
@@ -2921,7 +2982,9 @@ export default class GardenScene extends Phaser.Scene {
   // Lebenszeit, seltene Variante und Einblenden für frisch erzeugte wilde Tiere
   finishSpawn(group, fadeIn) {
     const life = Phaser.Math.FloatBetween(...LIFETIME);
-    group[0]?.rollSkin('wild'); // selten z. B. Katze 2; eine Herde sieht ganz gleich aus (Oryx)
+    const flock = !!group[0]?.kind.flock;
+    if (flock) this.rollFlockSkins(group); // Hoftiere: jedes Tier hat seine Farbe, höchstens ein seltenes je Herde
+    else group[0]?.rollSkin('wild'); // selten z. B. Katze 2; eine Herde sieht ganz gleich aus (Oryx)
     const g = LEVEL.gatherAt && ['zebra', 'antelope'].includes(group[0]?.species) && tileToWorld(LEVEL.gatherAt.tx, LEVEL.gatherAt.ty);
     // eine Pinguin-Gruppe ist eine Herde: zählt als ein Platz (wildUnits) und springt zusammen ab (siehe Penguin.js)
     if (group[0]?.species === 'penguin') {
@@ -2931,13 +2994,26 @@ export default class GardenScene extends Phaser.Scene {
     for (const a of group) {
       if (g) a.leash = { x: g.x, y: g.y, r: LEVEL.gatherAt.r }; // drängen sich am letzten Wasserloch
       a.life = life;
-      a.skin = group[0].skin;
+      if (!flock) a.skin = group[0].skin;
       if (fadeIn) {
         a.sprite.setAlpha(0);
         this.tweens.add({ targets: a.sprite, alpha: 1, duration: 800 });
       }
     }
+    if (flock && group.length > 1) makeFlock(group);
     return group;
+  }
+
+  // Fellfarben einer Herde von Hoftieren: jedes Tier würfelt selbst, aber höchstens eins ist selten („das schwarze Schaf“
+  // der Herde, docs/plan-wiese.md) – ein zweites seltenes bekommt das Grundbild
+  rollFlockSkins(group) {
+    let rare = false;
+    for (const a of group) {
+      a.rollSkin('wild');
+      if (!isRareSkin(a.species, a.skin)) continue;
+      if (rare) a.skin = null;
+      rare = true;
+    }
   }
 
   // Freier Punkt höchstens r Pixel von x/y entfernt (nicht im Gehege, nicht auf Hindernissen), oder null
@@ -2969,7 +3045,7 @@ export default class GardenScene extends Phaser.Scene {
     const units = new Map();
     for (const a of this.animals) {
       if (pool && !pool.weights[a.species]) continue;
-      if (a.state === 'wild' && a.species !== 'heron') units.set(a.herd ?? a.colony ?? a.troop ?? a.school ?? a, HALF_SLOT.includes(a.species) ? 0.5 : 1);
+      if (a.state === 'wild' && a.species !== 'heron') units.set(unitOf(a), HALF_SLOT.includes(a.species) ? 0.5 : 1);
     }
     let n = 0;
     for (const w of units.values()) n += w;
@@ -2978,6 +3054,15 @@ export default class GardenScene extends Phaser.Scene {
 
   updateSpawner(dt) {
     const p = this.player;
+    // erster Besuch der Wiese: nur die festgelegten Tiere (siehe ensureMeadowScript)
+    if (this.meadowScript()) {
+      this.tutSheepTimer -= dt;
+      if (this.tutSheepTimer <= 0) {
+        this.tutSheepTimer = TUT_SHEEP_CHECK;
+        this.ensureMeadowScript(true);
+      }
+      return;
+    }
     // Expedition: keine Lebenszeit, kein neuer Zufall – nur wer weggelaufen ist, taucht woanders wieder auf
     if (this.expMap) {
       this.spawnTimer -= dt;
@@ -3017,7 +3102,7 @@ export default class GardenScene extends Phaser.Scene {
   // Mavis Schaf-Aufgabe auf der Wiese: rund um Auto und Hütte grasen immer ein paar wilde Schafe (TUT_SHEEP, höchstens so
   // viele, wie für die Aufgabe noch fehlen). Die übrigen kommen wie sonst auch von selbst. fadeIn: neue blenden sanft ein
   ensureStorySheep(fadeIn) {
-    if (LEVEL_ID !== 'meadow' || activeId() !== 'sheep') return;
+    if (LEVEL_ID !== 'meadow' || activeId() !== 'sheep' || this.meadowScript()) return;
     const at = this.car ?? this.player;
     const near = (a) => Math.hypot(a.x - at.x, (a.y - at.y) * 2) < TUT_SHEEP_R;
     const sheep = this.animals.filter((a) => a.species === 'sheep');
@@ -3081,12 +3166,104 @@ export default class GardenScene extends Phaser.Scene {
     this.mavi?.check();
   }
 
+  // Büsche, in denen sich Katzen verstecken (Kartenzeichen 'b', nicht am Rand der Karte): { tx, ty, x, y, cat, img }
+  catBushes() {
+    if (this.catBushList) return this.catBushList;
+    const list = [];
+    for (let ty = 1; ty < MAP_H - 1; ty++) {
+      for (let tx = 1; tx < MAP_W - 1; tx++) {
+        if (charAt(tx, ty) !== 'b') continue;
+        const p = tileToWorld(tx, ty);
+        list.push({ tx, ty, x: p.x, y: p.y, cat: null, img: null });
+      }
+    }
+    // die Bilder der Büsche (zum Wackeln beim Rascheln)
+    for (const obj of this.children.list) {
+      if (obj.texture?.key !== 'bush') continue;
+      const b = list.find((q) => Math.abs(q.x - obj.x) < 4 && Math.abs(q.y - obj.y) < 12);
+      if (b) b.img = obj;
+    }
+    return (this.catBushList = list);
+  }
+
+  // ein Busch raschelt (Katze darin): kurz wackeln, ein paar Blätter fliegen
+  rustleBush(b) {
+    if (b.img) {
+      this.tweens.killTweensOf(b.img);
+      b.img.setAngle(0);
+      this.tweens.add({ targets: b.img, angle: { from: -4, to: 4 }, duration: 80, yoyo: true, repeat: 2, ease: 'Sine.easeInOut', onComplete: () => b.img.setAngle(0) });
+    }
+    for (let i = 0; i < 4; i++) {
+      const leaf = this.add.ellipse(b.x + Phaser.Math.Between(-14, 14), b.y - 20 + Phaser.Math.Between(-6, 6), 4, 3, Phaser.Utils.Array.GetRandom([0x2c7232, 0x3f8a3c, 0x5aa84c])).setDepth(b.y + 3);
+      this.tweens.add({ targets: leaf, x: leaf.x + Phaser.Math.Between(-12, 12), y: leaf.y - Phaser.Math.Between(6, 16), alpha: 0, duration: 600, ease: 'Quad.easeOut', onComplete: () => leaf.destroy() });
+    }
+  }
+
+  // läuft gerade der festgelegte erste Besuch der Wiese? (bis Mavis Wiesen-Aufgabe erledigt ist)
+  meadowScript() {
+    return LEVEL_ID === 'meadow' && game.story.locks !== false && ['sheep', 'meadow'].includes(activeId());
+  }
+
+  // feste Tiere des ersten Besuchs: was noch fehlt, steht an seinem Platz (keine Lebenszeit, keine Zufallsfarben)
+  ensureMeadowScript(fadeIn) {
+    if (!this.meadowScript()) return;
+    const S = MEADOW_SCRIPT;
+    const wild = (species) => this.animals.filter((a) => a.species === species && a.state === 'wild');
+    const following = (species) => this.followers.filter((a) => a.species === species).length;
+    const place = (species, at, skin = null, herd = 0) => {
+      const c = tileToWorld(at.tx, at.ty);
+      const spot = this.freeSpotNear(c.x, c.y, 24) ?? this.freeSpotNear(c.x, c.y, 60);
+      if (!spot) return null;
+      const a = this.createAnimal(species, spot.x, spot.y);
+      a.skin = skin;
+      a.life = Infinity;
+      a.scriptHerd = herd; // (Schafe: zu welcher festen Herde)
+      if (fadeIn) {
+        a.sprite.setAlpha(0);
+        this.tweens.add({ targets: a.sprite, alpha: 1, duration: 800 });
+      }
+      return a;
+    };
+    // Schafe: eine Herde mit einem Tier mehr, als noch fehlen; der Widder als zweites abgetrenntes (solange man noch keinen hat)
+    const needSheep = SHEEP_QUEST - (game.catches.sheep ?? 0) - following('sheep');
+    if (needSheep > 0 && !wild('sheep').some((a) => a.scriptHerd === 1)) {
+      const hasRare = (game.skinsCaught ?? []).some((s) => isRareSkin('sheep', s)) || this.followers.some((a) => a.species === 'sheep' && isRareSkin('sheep', a.skin));
+      const n = Math.max(2, needSheep + 1);
+      const skins = Array.from({ length: n }, (_, i) => (!hasRare && i === Math.min(1, needSheep - 1) ? S.rareSheep : null));
+      const herd = skins.map((skin) => place('sheep', S.sheep, skin, 1)).filter(Boolean);
+      if (herd.length > 1) {
+        const rareOne = herd.find((a) => a.skin);
+        const order = rareOne ? [...herd.filter((a) => a !== rareOne).slice(0, needSheep > 1 ? 1 : 0), rareOne] : null;
+        makeFlock(herd, order);
+      }
+    }
+    // zweite Herde zum Erkunden (nur beim Ankommen)
+    if (!fadeIn && !wild('sheep').some((a) => a.scriptHerd === 2)) {
+      const herd = Array.from({ length: S.sheep2.n }, () => place('sheep', S.sheep2, null, 2)).filter(Boolean);
+      if (herd.length > 1) makeFlock(herd);
+    }
+    // Katzen, Frösche, Schmetterlinge der Wiesen-Aufgabe (stehen schon während der Schaf-Aufgabe da); beim Ankommen alle
+    // Plätze (eins mehr als nötig), nachgefüllt wird nur, was die Aufgabe noch braucht
+    for (const species of ['cat', 'frog', 'butterfly']) {
+      const need = (MEADOW_QUEST[species] ?? 0) - (game.catches[species] ?? 0) - following(species);
+      const spots = S[species];
+      const want = need <= 0 ? 0 : fadeIn ? need : spots.length;
+      const have = wild(species);
+      for (let i = have.length; i < want && i < spots.length; i++) {
+        // den ersten freien Platz (keiner der vorhandenen steht schon dort)
+        const at = spots.find((q) => { const c = tileToWorld(q.tx, q.ty); return !have.some((a) => Math.hypot(a.x - c.x, a.y - c.y) < 90); }) ?? spots[i];
+        const a = place(species, at);
+        if (a) have.push(a);
+      }
+    }
+  }
+
   // Mavis Fang-Aufgaben (wild in steps.js): von jeder Art, die noch fehlt, sind im Gebiet der Aufgabe immer mindestens so
   // viele wilde Tiere unterwegs, wie noch gebraucht werden – sonst sucht ein neuer Spieler vergeblich. Sie kommen an
   // ihre üblichen Plätze (Frösche meist am Wasser, Schmetterlinge bei den Blumen). fadeIn: neue blenden sanft ein
   ensureStoryAnimals(fadeIn) {
     const step = activeStep();
-    if (!step?.wild || step.at.level !== LEVEL_ID) return;
+    if (!step?.wild || step.at.level !== LEVEL_ID || this.meadowScript()) return;
     const taken = [worldToTile(this.player.x, this.player.y)];
     for (const [species, n] of Object.entries(step.wild)) {
       const missing = n - (game.catches[species] ?? 0);
@@ -4388,6 +4565,7 @@ export default class GardenScene extends Phaser.Scene {
   blockedExit(exit, prev) {
     this.player.x = prev.x;
     this.player.y = prev.y;
+    if (exit.to === 'house') return; // (Haupthaus vor der Freigabe: die Tür ist einfach zu, ohne Hinweis)
     if (this.time.now < (this.blockedHintAt ?? 0)) return;
     this.blockedHintAt = this.time.now + 4000;
     this.showToast(tr(`🚧 ${exit.label}: Hier wird noch gebaut – Mavi sagt dir, wenn es fertig ist.`, `🚧 ${exit.label}: Still under construction – Mavi will tell you when it’s ready.`));
@@ -5141,6 +5319,26 @@ export default class GardenScene extends Phaser.Scene {
     if (Object.values(game.booths ?? {}).some((b) => !b.stored)) return this.decor?.on ? 'close' : null;
     if (!this.decor?.on) return 'open';
     return storedBooths(LEVEL_ID).length ? 'place' : 'order';
+  }
+
+  // Knöpfe oben, die erst später dazukommen (hudShown): ein- bzw. ausblenden, wenn sich etwas geändert hat
+  updateHudButtons() {
+    const home = isPark(LEVEL_ID) || !!HOUSES[LEVEL_ID] || LEVEL_ID === ROOM;
+    const decorBtn = document.getElementById('btn-decor');
+    const eventsBtn = document.getElementById('btn-events');
+    const charmsBtn = document.getElementById('btn-charms');
+    const build = !!this.decor?.enabled && hudShown('build');
+    const events = home && hudShown('events');
+    const charms = hudShown('charms');
+    if (decorBtn && decorBtn.classList.contains('show') !== build) {
+      decorBtn.classList.toggle('show', build);
+      this.updateBuildHint?.();
+    }
+    if (eventsBtn && eventsBtn.classList.contains('show') !== events) {
+      eventsBtn.classList.toggle('show', events);
+      this.updateEventsHint();
+    }
+    if (charmsBtn && (charmsBtn.style.display !== 'none') !== charms) charmsBtn.style.display = charms ? '' : 'none';
   }
 
   // der nächste Knopf pulsiert und bekommt den roten Pfeil (wie beim Tierfreund): Bauen-Taste, „Bestellen“, beim Setzen
@@ -6297,6 +6495,7 @@ export default class GardenScene extends Phaser.Scene {
 
   // text darf HTML enthalten (z. B. Tierbilder)
   showToast(text) {
+    this.toast.classList.remove('catch-toast'); // (die Fang-Meldung setzt sie danach selbst, siehe catchAnimal)
     this.toast.innerHTML = text;
     // zwischen der Knopfreihe oben links und Menü/Vollbild oben rechts, damit die Meldung nichts davon verdeckt.
     // Ist dort zu wenig Platz (Handy hochkant), kommt sie darunter über die ganze Breite
@@ -7223,6 +7422,59 @@ export default class GardenScene extends Phaser.Scene {
     this.showCatchTip(species);
   }
 
+  // Erfolgstafel in der Mitte beim ersten seltenen Tier einer Art (wie beim Angeln, src/tools/RodTool.js): Bild in seiner
+  // Fellfarbe, Name, Schild „Selten“, leuchtender Rahmen, dazu Glitzern am Tier. Verschwindet von selbst.
+  showFirstRare(animal, info) {
+    const box = document.getElementById('success');
+    if (!box) return;
+    const look = RARITY_LOOK.rare;
+    const name = info.name.charAt(0).toUpperCase() + info.name.slice(1);
+    const icon = animalIcon(hasAnimalIcon(animal.skin) ? animal.skin : animal.species, 5);
+    const why = tr('Seltene Tiere locken besonders viele Besucher an.', 'Rare animals attract lots of visitors.');
+    box.innerHTML = `<b>✨ ${name}!</b><span>${icon}</span><span style="padding:2px 12px;border-radius:10px;font-weight:bold;font-size:14px;color:#fff;background:${look.color}">${look.name}</span><small>${why}</small>`;
+    box.style.borderColor = look.color;
+    box.style.boxShadow = `0 6px 0 ${look.dark}, 0 0 34px ${look.glow}`;
+    clearTimeout(box.rarityReset);
+    box.rarityReset = setTimeout(() => {
+      box.style.borderColor = '';
+      box.style.boxShadow = '';
+    }, 3600);
+    box.classList.remove('show');
+    void box.offsetWidth; // Animation neu starten
+    box.classList.add('show');
+    this.sparkle(animal);
+  }
+
+  // Zeile der Fang-Meldung: Bild in seiner Farbe, Name (bei einer Fellfarbe deren Name), Seltenheit, wie voll das Gehege ist
+  catchLine(animal, info, newSpecies) {
+    const rare = info && !info.common;
+    const look = rare ? RARITY_LOOK.rare : RARITY_LOOK.common;
+    const base = (ANIMAL_INFO[animal.species] ?? [animal.species])[0];
+    const name = info ? info.name.charAt(0).toUpperCase() + info.name.slice(1) : base;
+    const icon = animalIcon(animal.skin && hasAnimalIcon(animal.skin) ? animal.skin : animal.species, 3.4);
+    const pen = this.penCount(animal.species, animal.origin); // „1 / 14“ wie auf dem Gehegeschild, sonst „× N“
+    const n = pen ? `${Math.min(pen.have, pen.cap)} / ${pen.cap}` : `× ${game.catches[animal.species] ?? 1}`;
+    const tag = newSpecies ? `<span class="catch-tag catch-new">${tr('Neu!', 'New!')}</span>` : '';
+    return { look, html: `<span class="catch-line">${icon}<span class="catch-text"><b>${name}</b><span><span class="catch-tag" style="background:${look.color}">${look.name}</span>${tag}<span class="catch-count">${n}</span></span></span></span>` };
+  }
+
+  // Glitzern am Tier (seltener Fang)
+  sparkle(animal) {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const star = this.add.text(animal.x, animal.y - 20, '✦', { fontFamily: 'Arial', fontSize: '16px', color: '#ffe36e', stroke: '#ffffff', strokeThickness: 2, resolution: 3 }).setOrigin(0.5).setDepth(100000);
+      this.tweens.add({ targets: star, x: animal.x + Math.cos(a) * 46, y: animal.y - 20 + Math.sin(a) * 30, alpha: 0, scale: 0.4, duration: 900, delay: i * 25, ease: 'Quad.easeOut', onComplete: () => star.destroy() });
+    }
+  }
+
+  // nach einem fliegenden Schmetterling gekeschert: kurz sagen, wie es geht (nicht bei jedem Schwung)
+  butterflyMiss(b) {
+    const now = this.time.now;
+    if (now - (this.butterflyTipAt ?? -1e9) < 8000) return;
+    this.butterflyTipAt = now;
+    this.showCatchTip('butterfly');
+  }
+
   showCatchTip(species) {
     this.showToast(`${animalIcon(species, 3.2)} ${CATCH_TIPS_SHORT[species] ?? CATCH_TIPS[species]}`);
   }
@@ -7231,20 +7483,45 @@ export default class GardenScene extends Phaser.Scene {
   openCarMap() {
     if (this.expCamp) return this.expConfirmHome(); // im Expeditions-Camp: Expedition beenden (mit Rückfrage)
     if (this.leaving || isTravelMapOpen() || isJournalOpen()) return;
-    // der Tierpark hat ein Schild mit einem Feld je Abschnitt (part in levels.js)
+    // Weltenmenü (src/ui/travelMap.js): je Welt eine Kachel, der Tierpark mit einem Feld je Abschnitt (part in levels.js);
+    // Reihenfolge: Tierpark, dann die Welten in der Reihenfolge, in der Mavi sie öffnet
+    const order = ['park', ...WILD_WORLDS];
+    // Plätze im Zoo für die Tiere dieser Welt: alle Gehege und Becken, deren Herkunftswelt sie ist (world in levels.js),
+    // und wie viele davon belegt sind
+    const home = this.homeCounts();
+    const allPens = [...parkPens(), ...Object.keys(HOUSES).flatMap((h) => LEVELS[h].enclosures)].filter(hasSlots);
+    const placesIn = (world) => {
+      const pens = allPens.filter((e) => e.world === world);
+      const cap = pens.reduce((n, e) => n + penCapacity(e), 0);
+      const kinds = Object.keys(SPECIES).filter((sp) => pens.some((e) => accepts(e, sp)));
+      return cap ? { have: Math.min(cap, kinds.reduce((n, sp) => n + (home[sp] ?? 0), 0)), cap } : null;
+    };
+    // mit welcher Aufgabe von Mavi eine Welt aufgeht
+    const lockedBy = (id) => {
+      const i = STEPS.findIndex((st) => st.unlocks?.includes(id));
+      return i >= 0 ? tr(`Kommt mit Mavis Aufgabe ${i + 1}`, `Opens with Mavi’s task ${i + 1}`) : null;
+    };
     const places = Object.entries(LEVELS)
       .filter(([, l]) => l.car && l.map && !l.camp) // (das Expeditions-Camp wählt man über seine Welt, siehe chooseTrip)
-      .map(([id, l]) => ({
-        id,
-        name: l.name,
-        icon: l.map.icon,
-        x: l.map.x,
-        y: l.map.y,
-        status: l.seasons ? this.seasonStatus(id) : null,
-        events: eventsIn(id).map((e) => `${e.name} ${formatTime(e.left)}`), // laufende Events: leuchtender Rahmen
-        locked: !isUnlocked(l.unlockWith ?? id), // noch nicht freigeschaltet (Mavis Geschichte; das Expeditions-Camp mit seiner Welt)
-        parts: isPark(id) ? PARK_LEVELS.map((p) => ({ id: p, name: LEVELS[p].part.name, icon: LEVELS[p].part.icon, main: p === id, locked: !isUnlocked(p), event: eventsIn(p).length > 0 })) : null,
-      }));
+      .sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
+      .map(([id, l]) => {
+        const species = WILD_WORLDS.includes(id) ? SPECIES_ORDER.filter((s) => worldsOf(s).some((x) => x.level === id)) : [];
+        return {
+          id,
+          name: l.name,
+          icon: l.map.icon,
+          x: l.map.x,
+          y: l.map.y,
+          image: isPark(id) ? 'park' : id,
+          status: l.seasons ? this.seasonStatus(id) : null,
+          events: eventsIn(id).map((e) => `${e.name} ${formatTime(e.left)}`), // laufende Events: leuchtender Rahmen
+          locked: !isUnlocked(l.unlockWith ?? id), // noch nicht freigeschaltet (Mavis Geschichte; das Expeditions-Camp mit seiner Welt)
+          lockedBy: lockedBy(l.unlockWith ?? id),
+          animals: species.map((s) => ({ species: s, caught: caughtBefore(s) })),
+          home: WILD_WORLDS.includes(id) ? placesIn(id) : null,
+          parts: isPark(id) ? PARK_LEVELS.map((p) => ({ id: p, name: LEVELS[p].part.name, icon: LEVELS[p].part.icon, main: p === id, locked: !isUnlocked(p), event: eventsIn(p).length > 0 })) : null,
+        };
+      });
     const at = LEVEL_ID;
     this.scene.pause();
     openTravelMap(
@@ -8561,6 +8838,29 @@ export default class GardenScene extends Phaser.Scene {
     return inPen + coming >= cap;
   }
 
+  // Wie voll ist das Gehege dieser Art im Tierpark (samt den Tieren, die gerade mitlaufen)? { have, cap } für die
+  // Fang-Meldung („1 / 14“ wie auf dem Gehegeschild), null ohne festes Gehege (dann zeigt die Meldung „× N“)
+  penCount(species, origin) {
+    if (houseOf(species)) return null; // (Aquarium, Reptilienhaus: Becken mit eigener Zählung)
+    const pens = parkPens().filter((p) => accepts(p, species) && hasSlots(p));
+    if (pens.length > 1) {
+      const cap = pens.reduce((n, p) => n + capFor(p, species), 0);
+      const levels = [...new Set(pens.map((p) => p.level))];
+      const coming = this.followers.filter((a) => quotaKey(a.species) === quotaKey(species)).length;
+      return { have: levels.reduce((n, l) => n + this.speciesIn(l, species), 0) + coming, cap };
+    }
+    const e = parkPenFor(species, origin);
+    if (!e || !hasSlots(e)) return null;
+    const key = e.quota ? quotaKey(species) : null;
+    const cap = penQuotas(e).find((x) => x.key === key)?.cap ?? Infinity;
+    if (!Number.isFinite(cap)) return null;
+    const saved = game.levels[e.level]?.animals ?? [];
+    const accepts2 = (sp) => (key ? quotaKey(sp) === key : !e.species || e.species.includes(sp));
+    const inPen = saved.filter((a) => a.state === 'penned' && accepts2(a.species)).length;
+    const coming = this.followers.filter((a) => accepts2(a.species)).length;
+    return { have: inPen + coming, cap };
+  }
+
   // Sind alle Becken im Aquarium, in die diese Meerestier-Art darf, schon voll (samt denen, die gerade mitschwimmen)?
   // Gezählt wird im gespeicherten Stand des Hauses, wie beim Einliefern (siehe sendToHouse)
   houseFull(level, species) {
@@ -8772,12 +9072,15 @@ export default class GardenScene extends Phaser.Scene {
       animal.counted = true;
       countCatch(animal.species);
     }
-    if (!caughtBefore(animal.species)) {
+    const newSpecies = !caughtBefore(animal.species); // (für die Fang-Meldung: „Neu!“)
+    if (newSpecies) {
       game.caughtSpecies.push(animal.species);
       this.markNew(`caught:${animal.species}`);
     }
     this.hideEncounterBubble();
     countStoryCatch(animal.species, animal.origin); // für Mavis Aufgaben
+    // erstes seltenes Tier dieser Art überhaupt: große Tafel wie beim Angeln (vor noteSkin, das merkt es sich)
+    const firstRare = isRareSkin(animal.species, animal.skin) && !(game.skinsCaught ?? []).some((s) => isRareSkin(animal.species, s));
     noteSkin(animal.skin); // für die Fellfarben-Trophäen
     this.followers.push(animal);
     this.updateQuestCard();
@@ -8786,7 +9089,8 @@ export default class GardenScene extends Phaser.Scene {
     // Hinweise beim Fangen in einer Meldung, je eine Zeile (sonst überschreibt einer den anderen, z. B. seltener Wolf + Rudel rennt weg)
     const notes = [];
     const rare = animal.skin && skinInfo(animal.species, animal.skin);
-    if (rare && !rare.common) {
+    if (firstRare) this.showFirstRare(animal, rare);
+    else if (rare && !rare.common) {
       notes.push(
         tr(
           `✨ ${rare.neuter ? 'Ein seltenes' : rare.male ? 'Ein seltener' : 'Eine seltene'} ${rare.name}! Im Tierpark lockt ${rare.neuter ? 'es' : rare.male ? 'er' : 'sie'} besonders viele Besucher an.`,
@@ -8830,7 +9134,15 @@ export default class GardenScene extends Phaser.Scene {
       for (const a of mates) a.scatter();
       if (mates.length) notes.push(tr(`Die anderen ${animalIcon(animal.species)} sind vor Schreck davongerannt!`, `The other ${animalIcon(animal.species)} got scared and ran away!`));
     }
-    if (notes.length) this.showToast(notes.join('<br>'));
+    // bei jedem Fang oben eine Zeile: Bild, Name, Seltenheit, wie viele man schon hat (Angelfische zeigen ihre eigene Tafel,
+    // das erste seltene Tier einer Art die große Tafel in der Mitte); Hinweise darunter in derselben Meldung
+    const line = firstRare || animal.species === 'fish' ? null : this.catchLine(animal, rare, newSpecies);
+    if (line || notes.length) this.showToast([line?.html, ...notes].filter(Boolean).join('<br>'));
+    if (line) {
+      this.toast.classList.add('catch-toast'); // (showToast nimmt die Klasse bei jeder anderen Meldung wieder weg)
+      this.toast.style.setProperty('--rar', line.look.color);
+      this.toast.style.setProperty('--rar-glow', line.look.glow);
+    }
     // kurzer Tierruf (falls es für diese Art einen gibt)
     const sound = this.callOf(animal);
     if (this.cache.audio.exists(sound)) this.sound.play(sound, { volume: ANIMAL_VOLUME });
@@ -9758,7 +10070,7 @@ export default class GardenScene extends Phaser.Scene {
   saveLevelState() {
     game.levels[LEVEL_ID] = {
       animals: this.animals
-        .filter((a) => (a.state !== 'following' || a.companion) && !a.baby && !(['heron', 'flamingo', 'vulture', 'hyena', 'redpanda', 'howler', 'snake', 'tarantula', 'macaw', 'toucan', 'piranha', 'iguana', 'jaguar', 'gorilla', 'beaver', 'yak', 'snowleopard', 'wolf', 'arcticwolf'].includes(a.species) && a.state === 'wild')) // wilde Reiher und Geier fliegen weiter, Hyänen ziehen weiter, Babys gibt es nur beim Event; wilde Wölfe gehören zu einem Rudel (WolfNight legt es neu an)
+        .filter((a) => (a.state !== 'following' || a.companion) && !a.baby && !(a.flock && a.state === 'wild') && !(['heron', 'flamingo', 'vulture', 'hyena', 'redpanda', 'howler', 'snake', 'tarantula', 'macaw', 'toucan', 'piranha', 'iguana', 'jaguar', 'gorilla', 'beaver', 'yak', 'snowleopard', 'wolf', 'arcticwolf'].includes(a.species) && a.state === 'wild')) // wilde Reiher und Geier fliegen weiter, Hyänen ziehen weiter, Babys gibt es nur beim Event; wilde Wölfe gehören zu einem Rudel (WolfNight legt es neu an)
         .map((a) => ({ species: a.species, variant: a.variant, skin: a.skin ?? null, ...(a.uid != null ? { uid: a.uid } : {}), ...(a.trait ? { trait: a.trait } : {}), since: a.penSince ?? 0, state: a.companion ? 'penned' : a.state, ...(a.companion?.home ?? a.savedSpot?.() ?? { x: a.x, y: a.y }), life: a.life })), // (der beste Freund: an seinem Platz im Gehege),
       pickups: this.pickups.filter((p) => !p.collected && !p.temporary).map((p) => ({ tool: p.tool, x: p.x, y: p.y })),
       ...(this.thicket ? { thicket: this.thicket.state() } : {}), // geschlagenes Dickicht (wächst nach der Uhr nach)
@@ -10201,6 +10513,8 @@ export default class GardenScene extends Phaser.Scene {
     // Nach dem Ankommen erst, wenn man einmal angehalten hat: wer die Taste beim Wechsel festhält, paddelt sonst gleich
     // wieder durch den Durchgang zurück
     if (!this.player.moving) this.canoeExitArmed = true;
+    // Haupthaus: das Schild über der Tür erscheint, sobald es offen ist (Mavis Aufgabe, siehe HOUSE_OPENS in story.js)
+    if (this.houseDoorLabels.length && !this.houseDoorLabels[0].visible && isUnlocked('house')) for (const l of this.houseDoorLabels) l.setVisible(true);
     const at = exitAt(tx, ty);
     const exit = at?.canoe && (!this.player.moving || !this.canoeExitArmed) ? null : at;
     if (exit?.to === '@next') this.expOnwards(prev); // Expeditions-Camp: weiter (vorher die Karten)

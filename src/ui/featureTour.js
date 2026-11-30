@@ -1,6 +1,7 @@
-// Kleine Vorschau beim allerersten Start: ein paar Bildschirmfotos mit kurzem Text zu dem, was man im Spiel macht.
-// Mit dem großen Knopf (oder Enter, Leertaste, Pfeil rechts) blättert man weiter; danach kommt der Startbildschirm.
-// Ob man sie schon gesehen (oder übersprungen) hat, merkt sich der Browser – dann erscheint sie nie wieder.
+// Kleine Vorschau: ein paar Bildschirmfotos mit kurzem Text zu dem, was man im Spiel macht. Mit dem großen Knopf (oder
+// Enter, Leertaste, Pfeil rechts) blättert man weiter. Seit 30.11.2026 nicht mehr beim allerersten Start (neue Spieler
+// landen direkt im Spiel, siehe BootScene); openFeatureTour und tourSeen sind nur noch da, falls sie woanders einen Platz
+// bekommt.
 // Dieselbe Tafel zeigt im Spiel auch andere Bilderstrecken (openShowcase, z. B. die anderen Welten).
 import { tr } from '../i18n.js';
 

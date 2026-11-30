@@ -1,6 +1,8 @@
 // Schmetterling (Wiese): flattert in vielen Farben (variant = Zeile im Spritesheet "butterfly") über die Wiese und setzt
-// sich ab und zu auf eine Blume. Kommt man ihm im Flug zu nah, flattert er davon; auf der Blume sitzt er still – dann
-// erwischt man ihn am leichtesten mit dem Kescher.
+// sich ab und zu auf eine Blume. Kommt man ihm im Flug zu nah, flattert er davon; auf der Blume sitzt er still.
+// Wild (docs/plan-wiese.md): keschern geht nur, wenn er sitzt – im Flug entwischt er immer. Er landet erst, wenn man ihn
+// kurz in Ruhe lässt (CALM_DIST Abstand, CALM_TIME lang); vorher sinkt er langsam tiefer (man sieht: gleich setzt er sich).
+// Wer auf den fliegenden einschlägt, bekommt den kurzen Tipp (Net.use → scene.butterflyMiss).
 // Im Tierpark gibt es kein Gehege: er flattert frei in der Nähe der Wege herum (wie die Pfaue) und setzt sich dort auf
 // Blumen; die Besucher bleiben stehen und bewundern ihn (siehe Visitor.lookForPeacock).
 import Phaser from 'phaser';
@@ -25,6 +27,12 @@ const FLOWER_RANGE = 7; // so weit (Kacheln) sucht er nach einer Blume
 const PARK_FLY_TIME = [3, 7];
 const PARK_SIT_TIME = [8, 16];
 const PARK_FLOWER_RANGE = 14;
+// wild: erst landen lassen
+const CALM_DIST = 80; // so weit weg (Kachel-Proportionen) muss man bleiben, damit er sich setzt ...
+const CALM_TIME = 1.4; // ... so lange (plus etwas Zufall, CALM_EXTRA) ...
+const CALM_EXTRA = 1.2;
+const WILD_SIT_TIME = [10, 16]; // ... und dann sitzt er lange genug, um sich anzuschleichen
+const SETTLE_LOW = 0.5; // beim Zur-Ruhe-Kommen sinkt er auf diesen Anteil der Flughöhe und wird langsamer
 const FLAP_RATE = 14; // Flügelschläge im Flug (Bilder pro Sekunde)
 const SIT_FLAP = [0, 0, 0, 1, 2, 2, 2, 1]; // auf der Blüte: langsam auf und zu
 const FLY_FLAP = [0, 1, 2, 1];
@@ -68,7 +76,18 @@ export default class Butterfly extends Animal {
     return this.mode === 'sit';
   }
 
+  // wild unterwegs (nicht im Tierpark): fangbar nur im Sitzen, landet nur in Ruhe
+  get wildOne() {
+    return this.state === 'wild' && !this.isFree();
+  }
+
+  canBeCaughtNow() {
+    return super.canBeCaughtNow() && (!this.wildOne || this.sitting);
+  }
+
   startFlying() {
+    this.calm = 0;
+    this.settleAfter = CALM_TIME + Math.random() * CALM_EXTRA;
     this.mode = 'fly';
     this.modeTime = Phaser.Math.FloatBetween(...(this.isFree() ? PARK_FLY_TIME : FLY_TIME));
     this.target = null;
@@ -184,6 +203,8 @@ export default class Butterfly extends Animal {
   updateFree(dt, player) {
     this.phase += dt;
     if (this.visitor) return this.updateOnVisitor(dt);
+    const wild = this.wildOne;
+    if (wild) this.calm = Math.hypot(player.x - this.x, (player.y - this.y) * 2) >= CALM_DIST ? (this.calm ?? 0) + dt : 0;
     if (this.state === 'wild' && this.shouldFlee(player)) {
       this.mode = 'fly';
       this.flower = null;
@@ -191,6 +212,11 @@ export default class Butterfly extends Animal {
       return this.flee(dt, player);
     }
     this.modeTime -= dt;
+    // wild beim Anflug auf die Blume: kommt man zu nah, bricht er ab und flattert weiter
+    if (wild && this.mode === 'land' && this.calm === 0) {
+      this.flower = null;
+      this.startFlying();
+    }
     if (this.mode === 'sit') {
       if (this.modeTime <= 0) {
         this.flower = null;
@@ -198,13 +224,19 @@ export default class Butterfly extends Animal {
       }
       return false;
     }
-    if (this.mode === 'fly' && this.modeTime <= 0) {
+    if (this.mode === 'fly' && (wild ? this.calm >= this.settleAfter : this.modeTime <= 0)) {
       const f = this.findFlower();
       if (f) {
         this.mode = 'land';
         this.flower = f;
         this.target = tileToWorld(f.tx, f.ty);
         this.targetH = this.sitHeight(f);
+      } else if (wild) {
+        // keine Blume in der Nähe: dann eben ins Gras
+        this.mode = 'land';
+        this.flower = null;
+        this.target = { x: this.x + this.faceX * 6, y: this.y };
+        this.targetH = SIT_H;
       } else {
         this.modeTime = Phaser.Math.FloatBetween(...FLY_TIME) / 2;
       }
@@ -213,17 +245,20 @@ export default class Butterfly extends Animal {
     const dx = this.target.x - this.x;
     const dy = this.target.y - this.y;
     const d = Math.hypot(dx, dy);
-    this.h += (this.targetH - this.h) * Math.min(1, dt * (this.mode === 'land' ? 2 : 0.8));
+    // wild und in Ruhe gelassen: sinkt langsam tiefer und wird gemächlicher (gleich setzt er sich)
+    const settle = wild && this.mode === 'fly' ? Math.min(1, this.calm / this.settleAfter) : 0;
+    const wantH = this.targetH * (1 - (1 - SETTLE_LOW) * settle);
+    this.h += (wantH - this.h) * Math.min(1, dt * (this.mode === 'land' ? 2 : 0.8 + settle));
     if (this.mode === 'land' && d < 2) {
       this.mode = 'sit';
-      this.modeTime = Phaser.Math.FloatBetween(...(this.isFree() ? PARK_SIT_TIME : SIT_TIME));
+      this.modeTime = Phaser.Math.FloatBetween(...(this.isFree() ? PARK_SIT_TIME : wild ? WILD_SIT_TIME : SIT_TIME));
       this.h = this.sitHeight(this.flower);
       return false;
     }
     // im Zickzack: die Richtung schwankt beim Flattern
     const wobble = Math.sin(this.phase * 3.1) * 0.9;
     const a = Math.atan2(dy, dx) + (this.mode === 'land' && d < 30 ? 0 : wobble);
-    const step = Math.min(d, (this.speed ?? SPEED[0]) * dt);
+    const step = Math.min(d, (this.speed ?? SPEED[0]) * (1 - (1 - SETTLE_LOW) * settle) * dt);
     const moved = this.move(Math.cos(a) * step, Math.sin(a) * step);
     if (!moved) {
       this.flower = null;

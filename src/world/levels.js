@@ -231,14 +231,14 @@ export const LEVELS = {
       'b...|=====.#.Nap,N.ṁ#.....ṕg..%.~~~~~..T',
       'T...|ṗṗṗṗṗ.#.N,j,G###............~~~~~.T',
       'T...---....##MMMMM..#...T..ḇggg.%~~~~~.T',
-      'T...b......###.c....#..........ƃ.~~~~~.T',
-      'T..........##.......#.....gg....%~~~~~.T',
+      'T...b......###.c....#.........bƃ.~~~~~.T',
+      'T..........##.......#.b...gg....%~~~~~.T',
       'T..........##...ŵ...#......gf.r...~~~..T',
-      'T.------...#...----.#............%....%b',
+      'T.------...#...----.#....b...b...%....%b',
       'b.|ṗṗṗṗṗṗṗ.#.ķķķķķ|.#.........r........T',
-      'Tg|=======.#.=====|.#...ḇḇ..........g..T',
+      'Tg|=======.#.=====|.#.b.ḇḇ..........g..T',
       'T.|ṗṗṗẋṗṗṗ.#.ķķẋķķ|.#....ṕb.....g......T',
-      'T.|=======.#.=====|.#..........g.......T',
+      'T.|=======.#.=====|.#......b...g.......T',
       'T.|ṗṗṗṗṗṗṗ.#.ķķķķķ|.#.........g..T.ḋ...T',
       'T.---------#-------.#.......ẃẃ.........T',
       'b..................b#..f...............T',
@@ -263,14 +263,14 @@ export const LEVELS = {
     exits: [], // in die anderen Gebiete und in den Tierpark nur mit dem Auto
     // Spawner: so viele wilde Tiere sind ungefähr gleichzeitig unterwegs; die Zahlen dahinter sind die
     // Wahrscheinlichkeiten (je größer, desto häufiger). Tiere verschwinden nach einer Weile und neue kommen.
-    spawn: { population: 17, weights: { sheep: 5.5, goat: 0.2, pig: 0.15, cow: 0.15, cat: 2, frog: 1.6, butterfly: 3 } }, // Hoftiere: selten, beim Bauernhof-Event viele (siehe pickSpecies)
+    spawn: { population: 17, weights: { sheep: 1.6, goat: 0.2, pig: 0.15, cow: 0.15, cat: 2, frog: 1.6, butterfly: 3 } }, // Hoftiere: selten, beim Bauernhof-Event viele (siehe pickSpecies); Schafe kommen als Herde (ein Platz je Herde)
     // Fischreiher fliegen unabhängig vom Spawner über die Karte: alle every Sekunden einer, landChance landet
     herons: { every: [50, 110], landChance: 0.5 },
     objectKeys: { Ŝ: 'meadow_dock' }, // Holzsteg am See statt des Dschungelstegs
     bridgeStyle: 'wood', // Holzbrücke über den Bach (sonst rote Bogenbrücke wie in Asien)
     // Leben auf der Wiese (siehe MeadowLife.js): Seerosen auf den Seen, Enten (je See: Mitte, Radius in Kacheln, Anzahl);
     // Bienen fliegen um die Bienenkörbe, die Flügel der Windmühle drehen sich
-    lilies: [[6, 10], [9, 11], [11, 10], [10, 16], [14, 16], [35, 24], [36, 26], [34, 23]],
+    lilies: [[6, 10], [9, 11], [11, 10], [10, 16], [14, 16], [35, 24], [36, 26], [34, 23], [5, 12], [8, 13], [11, 15], [7, 11]], // (die letzten vier: dichter, damit die Frösche nicht so weit springen müssen)
     ducks: [{ tx: 8, ty: 10, r: 4, n: 3 }, { tx: 35, ty: 24, r: 3, n: 2 }],
   },
 
@@ -384,6 +384,8 @@ export const LEVELS = {
       { tx: 31, ty: 63, to: '@side', passage: 'south', back: { tx: 31, ty: 62 }, maps: ['fx_oakgrove', 'fx_leafwood', 'fx_gorge', 'fx_moorside'], label: tr('Tiefer in den Eichenwald', 'Deeper into the oak wood') },
     ],
     spawn: { population: 17, weights: { deer: 4.4, squirrel: 2.5, fox: 1, frog: 0.7, elk: 0.7, hedgehog: 1.2, boar: 0.9 } }, // jedes zehnte Reh ist ein Hirsch (Skin); Frösche meist an den Moortümpeln und am Fluss; Elche im Moorwasser (höchstens 2)
+    // Seerosen auf den Moortümpeln (wie auf der Wiese, siehe MeadowLife.js): Frösche hüpfen darüber ans Ufer (Frog.updatePads)
+    lilies: [[3, 42], [6, 44], [10, 45], [7, 46], [15, 49], [18, 49], [16, 51], [19, 51], [3, 55], [7, 55], [7, 57], [3, 57], [18, 56], [13, 57], [12, 59], [14, 59]],
     // Fluss vom Wasserfall oben links bis unten rechts (fließt wie im Dschungel), mit Felsen, um die er schäumt
     // im Moor (except) läuft er in stille Tümpel aus
     flow: { frames: ['forest_flow0', 'forest_flow1', 'forest_flow2', 'forest_flow3'], ms: 300, minSize: 40, except: { tx0: 0, tx1: 21, ty0: 46, ty1: 63 } },
@@ -424,7 +426,7 @@ export const LEVELS = {
     flies: true, // Fliegen am Elefantenfriedhof bzw. Mücken am Wasser, je nach Wetter (siehe SavannaLife.js)
     // Elefantenfriedhof oben rechts: dunkler, trostloser Boden mit weichem Rand, flach über dem Boden (in allen Wetterphasen;
     // Bild aus tools/savanna-placeholders.py, Mitte über dieser Kachel)
-    gravePatch: { key: 'savanna_grave_patch', tx: 33, ty: 4.5 },
+    gravePatch: { key: 'savanna_grave_patch_soft', tx: 33, ty: 4.5 }, // weich auslaufend: hinter dem Kartenrand liegt jetzt Sand (mapEdge.js), die harte Kante sähe man
     toolSpots: [],
     // Durchgänge in kleine Maps aus dem Expeditions-Baukasten (siehe sideMaps.js); sonst nur mit dem Auto
     exits: [
@@ -884,36 +886,34 @@ export const LEVELS = {
   },
 
   // Haupthaus (siehe docs/plan-haupthaus.md): Henriks eigener Raum hinter der Tür des Haupthauses im Zentrum. Ein Raum ohne
-  // Dach (man ist immer drin); alle Möbel samt Computer (Events) setzt man selbst (Bauen, Katalog „Möbel“, siehe indoor in
-  // decor.js, Hauptrechner: houseComputers). Kein Auto, keine Weltkarte, keine Besucher; zurück durch die Tür unten.
+  // Dach (man ist immer drin); Möbel samt Computer (Events) setzt man selbst (Bauen, Katalog „Möbel“, siehe indoor in
+  // decor.js, Hauptrechner: houseComputers), eine Grundausstattung steht schon (HOUSE_START in decor.js). Kein Auto, keine
+  // Weltkarte, keine Besucher; zurück durch die Tür unten. Seit 30.11.2026 8 x 6 Kacheln innen (vorher 14 x 10); Möbel
+  // älterer Spielstände, die nicht mehr passen, wandern zurück in die Bauen-Leiste (siehe returnDecor in map.js)
   house: {
     name: tr('Haupthaus', 'Main Building'),
     rows: [
-      'MMMMMMMMMMMMMMMM',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'N..............N',
-      'MMMMMMMXXMMMMMMM',
+      'MMMMMMMMMM',
+      'N........N',
+      'N........N',
+      'N........N',
+      'N........N',
+      'N........N',
+      'N........N',
+      'MMMMXXMMMM',
     ],
     grass: ['floor_office'],
     path: 'floor_office',
-    start: { tx: 7, ty: 10 },
-    buildings: [{ tx0: 0, ty0: 0, tx1: 15, ty1: 11, style: 'office', noRoof: true }],
+    start: { tx: 4, ty: 6 },
+    buildings: [{ tx0: 0, ty0: 0, tx1: 9, ty1: 7, style: 'office', noRoof: true }],
     chests: [],
     toolSpots: [],
     background: '#3a2e24',
     ambient: 'ambient_meadow', // leise Vögel draußen
     ambientVolume: 0.08,
     exits: [
-      { tx: 7, ty: 11, to: 'park', arrive: { tx: 29, ty: 17 }, label: tr('Tierpark', 'Zoo') },
-      { tx: 8, ty: 11, to: 'park', arrive: { tx: 30, ty: 17 }, label: tr('Tierpark', 'Zoo') },
+      { tx: 4, ty: 7, to: 'park', arrive: { tx: 29, ty: 15 }, label: tr('Tierpark', 'Zoo') },
+      { tx: 5, ty: 7, to: 'park', arrive: { tx: 30, ty: 15 }, label: tr('Tierpark', 'Zoo') },
     ],
     spawn: { population: 0, weights: {} },
   },
@@ -1027,14 +1027,14 @@ const PARK_ROWS = [
       'DkD222k2k2k]D;L...ww.;.#.......y....###|..~~...MMMGMMM|b',
       '222D2k2k2k2]P;....ww.;.#......y.....###|...%.......g..|b',
       '222k2Dk2222]n;.ɫ.....;.#b.........b.###|.....bb.......|b',
-      'k2D22k2k2D2]D;......*;.#.MMMMMMMMM..###|g.....b..b....|b',
-      'D22DD222222]ḩ;^^^G^^^;.#.NZ...z.sN..###|b.b....g..g..b|b',
-      'kD222D22222]P..D.#.2DP]#.N...VYV.N..###|..............|b',
-      '[[[[[[[[[[[[.....#.1P.]#.N.......N..###|..............|b',
-      ']ḩmkP..###########..Ț.]#.NVt.....N..###|..............|b',
-      ']-----|#........#..DPD]#.Ndix....N..###|....T.........|b',
-      ']....k|#........#..D..]#.Ns.....ZN..###|..............|b',
-      ']..Ø..|#g...ƃ...#....n]#.MMMMGGMMM.####|..@...........|b',
+      'k2D22k2k2D2]D;......*;.#.T.ḇṕ.ṕḇ.K..###|g.....b..b....|b',
+      'D22DD222222]ḩ;^^^G^^^;.#..bMMMMMMb..###|b.b....g..g..b|b',
+      'kD222D22222]P..D.#.2DP]#.ḇ.NVVVVN...###|..............|b',
+      '[[[[[[[[[[[[.....#.1P.]#..bNVVVVNḇ..###|..............|b',
+      ']ḩmkP..###########..Ț.]#.ṕ.NVVVVN...###|..............|b',
+      ']-----|#........#..DPD]#...MMGGMMg..###|....T.........|b',
+      ']....k|#........#..D..]#..ḇƃ.##.ƃḇ..###|..............|b',
+      ']..Ø..|#g...ƃ...#....n]#.0.ṕ.##.f..####|..@...........|b',
       '].....|#..%...f.#.ḫ1..]#bg.#####.fb####G...f......T...|b',
       '].n...|#.ooo...F#.....]#..f#####g..####G..............|X',
       '].....G#.oooo...######G################|..............|b',
@@ -1325,8 +1325,7 @@ LEVELS.park = parkSection('park', {
     [55, 40, 'b'], // ... und auf die Wiese
     [39, 46, '################X'], // Weg rechts am Streichelzoo vorbei in die Eiswelt (park4)
     [39, 47, '################X'],
-    // Haupthaus: nur noch Fassade (das Innere ist ein eigenes Level, siehe LEVELS.house); innen gesperrt und leer
-    ...[32, 33, 34, 35, 36, 37].map((ty) => [26, ty, 'VVVVVVV']),
+    // (Haupthaus: nur noch Fassade, das Innere ist ein eigenes Level, siehe LEVELS.house; innen gesperrt: V in PARK_ROWS)
     ...[28, 29, 30].map((ty) => [34, ty, 'VV']), // Stall (stableBox) rechts hinter dem Haupthaus: gesperrt
     [51, 30, 'F'], // Futterautomat im Streichelzoo neben dem Katzenhaus
     [39, 49, 'F'], // ... und unten am Weg zwischen Flamingos und Reiher-Voliere (nicht neben dem Auto)
@@ -1347,7 +1346,7 @@ LEVELS.park = parkSection('park', {
   backdrops: [{ key: 'wolf_forest_edge', tx: 0, ty: 29, ox: 560, oy: 400 }],
   // Katzenhaus mit Glaswänden (begehbar, Dach wird beim Betreten durchsichtig) und das Haupthaus in der Mitte (facade: nur
   // Fassade mit Tür, die Tür führt ins Level house; das Dach bleibt zu, man sieht nicht hinein)
-  buildings: [{ tx0: 47, ty0: 24, tx1: 53, ty1: 28, style: 'cathouse' }, { tx0: 25, ty0: 31, tx1: 33, ty1: 38, style: 'office', facade: true }],
+  buildings: [{ tx0: 47, ty0: 24, tx1: 53, ty1: 28, style: 'cathouse' }, { tx0: 27, ty0: 32, tx1: 32, ty1: 36, style: 'office', facade: true }],
   // Eisstand-Event: der Eiswagen steht mitten im Park unterhalb des Hauptwegs (die Plätze oberhalb sind für feste Buden)
   iceStand: { tx: 26, ty: 44 },
   // Mavis Buden-Aufgabe: hierhin zeigt ihr Pfeil (vor dem Haupthaus links vom Weg zur Tür, weit genug weg vom Auto – dort
@@ -1359,12 +1358,12 @@ LEVELS.park = parkSection('park', {
   // stable ist der Platz vor dem Tor (Aktionstaste, Mavi), stableBox die gesperrten Kacheln
   stable: { tx: 36, ty: 29.5 },
   stableBox: { tx0: 34, ty0: 28, tx1: 35, ty1: 30 },
-  scooterSpot: { tx: 27, ty: 39 }, // E-Roller: abgestellt an der Hauswand links neben der Tür des Haupthauses
+  scooterSpot: { tx: 28, ty: 37 }, // E-Roller: abgestellt an der Hauswand links neben der Tür des Haupthauses
   // Riesenrad (vorerst gestrichen – es passte nicht zur isometrischen Ansicht; der Code in src/world/FerrisWheel.js bleibt):
   // großer Bauplatz auf der Wiese über dem Haupthaus, am Weg zur Savanne (2×2 Kacheln ab tx/ty; clear: dort stehen dann
   // keine Bäume und Büsche). Zum Wiederaufnehmen diese Zeile einschalten und die Bilder in BootScene wieder laden.
   // wheelSlot: { id: 'wheel', tx: 29, ty: 25, clear: { tx0: 25, tx1: 34, ty0: 24, ty1: 29 } },
-  houseDoor: { tx: 29.5, ty: 38 }, // Tür des Haupthauses (Mavis Pfeil, wenn es drinnen weitergeht)
+  houseDoor: { tx: 29.5, ty: 36 }, // Tür des Haupthauses (Mavis Pfeil, wenn es drinnen weitergeht)
   // Futterautomaten: von jedem Gehege höchstens etwa 20 Kacheln Fußweg (Andre, 27.11.2026)
   feeders: [{ tx: 40, ty: 43, world: 'meadow' }, { tx: 15, ty: 40, world: 'forest' }, { tx: 51, ty: 30, world: 'meadow' }, { tx: 39, ty: 49, world: 'meadow' }],
   // Themenbereiche: am großen Wegweiser in der Mitte zeigen die Bretter dorthin
@@ -1382,8 +1381,8 @@ LEVELS.park = parkSection('park', {
     { tx: 32, ty: 0, to: 'park2', arrive: { tx: 24, ty: 22 }, label: tr('Savanne & Aquarium', 'Savanna & Aquarium') },
     { tx: 48, ty: 0, to: 'park2', arrive: { tx: 40, ty: 22 }, label: tr('Savanne & Aquarium', 'Savanna & Aquarium') },
     { tx: 38, ty: 38, to: 'park3', arrive: { tx: 26, ty: 1 }, label: tr('Bambuswald & Dschungel', 'Bamboo Forest & Jungle') },
-    { tx: 29, ty: 16, to: 'house', arrive: { tx: 7, ty: 10 }, label: tr('Haupthaus', 'Main Building') }, // Tür des Haupthauses
-    { tx: 30, ty: 16, to: 'house', arrive: { tx: 8, ty: 10 }, label: tr('Haupthaus', 'Main Building') },
+    { tx: 29, ty: 14, to: 'house', arrive: { tx: 4, ty: 6 }, label: tr('Haupthaus', 'Main Building') }, // Tür des Haupthauses
+    { tx: 30, ty: 14, to: 'house', arrive: { tx: 5, ty: 6 }, label: tr('Haupthaus', 'Main Building') },
     { tx: 55, ty: 24, to: 'park4', arrive: { tx: 1, ty: 24 }, label: tr('Eiswelt', 'Ice World') },
     { tx: 55, ty: 25, to: 'park4', arrive: { tx: 1, ty: 25 }, label: tr('Eiswelt', 'Ice World') },
   ],

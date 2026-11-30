@@ -20,9 +20,14 @@ export default class MeadowLife {
   constructor(scene, sway) {
     this.scene = scene;
     this.time = 0;
+    // (die Plätze merkt sich die Szene: Frösche springen darüber ans Ufer, siehe Frog.updatePads)
+    scene.lilyPadSpots = [];
     for (const [tx, ty] of LEVEL.lilies ?? []) {
       const p = tileToWorld(tx, ty);
-      scene.add.image(p.x + Phaser.Math.Between(-6, 6), p.y + Phaser.Math.Between(-3, 3), 'lily_pads').setFlipX(Math.random() < 0.5).setDepth(FLOOR);
+      const x = p.x + Phaser.Math.Between(-6, 6);
+      const y = p.y + Phaser.Math.Between(-3, 3);
+      scene.add.image(x, y, 'lily_pads').setFlipX(Math.random() < 0.5).setDepth(FLOOR);
+      scene.lilyPadSpots.push({ tx, ty, x, y, frog: null });
     }
     this.sails = [];
     this.bees = [];

@@ -14,7 +14,7 @@ const boothSpot = () => [LEVEL.boothHint, ...(LEVEL.legacySlots ?? [])].find((s)
 import { LEVELS, isPark } from '../world/levels.js';
 import { seaReady } from '../story/steps.js';
 import { activeStep, completeStep, stepDone } from '../story/story.js';
-import { closeSpeech, isSpeaking, placeSpeech, say, sayToast } from '../ui/speech.js';
+import { closeSpeech, isSpeaking, placeSpeech, say, sayToast, speechShown } from '../ui/speech.js';
 import { showWalkHint } from '../ui/walkHint.js';
 import { saveNow } from '../save.js';
 
@@ -26,7 +26,7 @@ const SPOT_SEARCH = 5; // so weit (Kacheln) sucht sie um ihren Platz herum eine 
 const ARROW_GAP = 4; // Abstand des Pfeils über dem Ziel
 const WAVE_EVERY = [3, 6]; // Sekunden zwischen zweimal Winken (wenn man als Nächstes mit ihr sprechen soll)
 const VISITORS_AT_PEN = 2; // so viele Besucher stehen bei der Besucher-Aufgabe am Gehege
-const GOAT_THANKS = 1200; // so lange nach dem Einzug der Ziege bedankt sie sich
+const WELCOME_FREE = 3000; // Begrüßung: so lange bleibt die letzte Blase noch stehen (man läuft schon), dann geht sie von selbst
 const SETTLE = 1200; // so lange nach dem Aufbau des Gebiets fängt sie noch nicht von selbst an (die Kamera blendet ein)
 
 // Aufgaben, die im Tierpark erledigt werden (egal, in welchem Abschnitt Mavi steht)
@@ -164,7 +164,7 @@ export default class Mavi {
         this.waveTimer = WAVE_EVERY[0] + Math.random() * (WAVE_EVERY[1] - WAVE_EVERY[0]);
         if (this.animated && this.hasNews() && !isSpeaking() && this.sprite.anims.currentAnim?.key !== 'mavi_wave') this.sprite.play('mavi_wave');
       }
-      if (this.anchored && isSpeaking()) {
+      if (this.anchored && speechShown()) {
         const cam = this.scene.cameras.main;
         const z = this.scene.scale.zoom;
         const top = this.sprite.y - this.sprite.displayHeight * this.sprite.originY;
@@ -185,14 +185,12 @@ export default class Mavi {
   }
 
   // Blase über ihr (wenn sie zu sehen ist), sonst klein am Rand
-  speak(lines, then = null) {
+  // opts.free: die letzte Blase hält nicht an und geht nach so vielen Millisekunden von selbst (siehe say in speech.js)
+  speak(lines, then = null, opts = {}) {
     if (!lines?.length) return then?.();
     if (this.onScreen()) {
       this.anchored = true;
-      say(lines, () => {
-        this.anchored = false;
-        then?.();
-      });
+      say(lines, then, { ...opts, onClose: () => (this.anchored = false) });
     } else {
       sayToast(lines); // (nicht zu sehen: die Sätze nacheinander als kleine Blasen am Rand, nicht alle in einer)
       then?.();
@@ -214,13 +212,18 @@ export default class Mavi {
         game.story.waitingSaid = true;
         return this.speak([step.waiting]);
       }
+      // Begrüßung (erste Aufgabe): nur die erste Blase hält an, mit der letzten läuft man schon los
       return this.speak(step.intro, () => {
         game.story.heard = true;
-        if (step.id === 'welcome') this.scene.time.delayedCall(250, () => !this.scene.leaving && showWalkHint()); // erste Aufgabe: zeigen, wie man läuft
+        // erste Aufgabe: zeigen, wie man läuft – sobald ihre (freie) letzte Blase weg ist
+        if (step.id === 'welcome') {
+          const hint = () => !this.scene.leaving && (speechShown() ? this.scene.time.delayedCall(250, hint) : showWalkHint());
+          this.scene.time.delayedCall(250, hint);
+        }
         if (step.talk && (!step.done || stepDone(step))) this.complete();
         else this.check();
         this.updateArrow();
-      });
+      }, step.id === 'welcome' ? { free: WELCOME_FREE } : {});
     }
     if (step.talk && (!step.done || stepDone(step))) return this.complete();
     if (force) this.speak([step.waiting ?? step.goal]);
@@ -256,12 +259,9 @@ export default class Mavi {
     this.pending = [...(heard || s.talk ? [] : s.already ?? []), ...(s.outro ?? [])];
     // ist sie zu sehen, aber nicht gleich neben einem: ihr Satz wartet, bis man
     // bei ihr ist (sie winkt so lange); sonst sagt sie ihn gleich (ist sie nicht zu sehen: am Rand).
-    // Die Ziege (erste Aufgabe): gleich danken, nach einem Augenblick (erst zieht die Ziege ein) – nicht extra zurücklaufen
-    if (s.id === 'welcome') {
-      this.updateArrow();
-      this.scene.time.delayedCall(GOAT_THANKS, () => !this.scene.leaving && this.pending && !isSpeaking() && this.sayOutro());
-      return;
-    }
+    // Die Ziege (erste Aufgabe): Mavi wartet immer, bis man zu ihr kommt (Pfeil, sie winkt) – auch wenn sie gerade nicht
+    // zu sehen ist; sonst stünde ihre Blase weit weg am Rand
+    if (s.id === 'welcome' && this.sprite) return this.updateArrow();
     if (this.sprite && this.pending.length && this.onScreen() && this.distance() >= TALK_DIST * 2) return this.updateArrow();
     this.sayOutro();
   }

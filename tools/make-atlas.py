@@ -22,7 +22,7 @@ PUB = os.path.join(ROOT, 'public')
 OUT = os.path.join(PUB, 'assets', 'atlas')
 SHEET = 4096  # größte Blattgröße (Pixel; die Blätter gehen nie auf die Grafikkarte, siehe src/atlas.js); größere Bilder bleiben einzeln
 PAD = 8  # Abstand zwischen den Bildern (Pixel)
-QUALITY = 90  # wie tools/make-webp.py
+QUALITY = 80  # (die einzelnen WebP in tools/make-webp.py: 90) – Atlanten laden zum Start, 80 spart dort ein Viertel, sichtbar ist es nicht (30.11.2026)
 
 # je Fassung: (Vorlage, Adresse im Spiel) zur Adresse am PC
 webp = lambda u: u.replace('assets/', 'assets/webp/', 1)[:-4] + '.webp'

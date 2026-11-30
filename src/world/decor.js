@@ -146,7 +146,18 @@ export function furnitureLook(id, rot = 0) {
 }
 // Grundausstattung des Haupthauses (neue Spielstände): der Computer steht schon (Events), dazu 4 Möbel in der
 // Bauen-Leiste zum selbst Aufstellen (beim ersten Besuch blinkt die Bauen-Taste)
-const HOUSE_KIT = { office_sofa: 1, office_armchair: 1, office_table: 1, office_monstera: 1 };
+// Grundausstattung des Haupthauses (Raum innen tx 1–8, ty 1–6, Tür unten bei tx 4–5): Computer mit Stuhl, Sitzecke links
+// auf einem Teppich, Pflanzen in den hinteren Ecken. Neue Spielstände bekommen sie aufgestellt; ältere einmal dazu, soweit
+// der Platz frei ist (houseKit; was davon schon in der Bauen-Leiste lag, wird dafür genommen)
+const HOUSE_ROOM = { tx0: 1, ty0: 1, tx1: 8, ty1: 6 };
+const HOUSE_START = [
+  { id: 'office_rug', tx: 2, ty: 3 },
+  { id: 'office_sofa', tx: 1, ty: 3, rot: 0 },
+  { id: 'office_table', tx: 2, ty: 4 },
+  { id: 'office_armchair', tx: 3, ty: 3, rot: 2 },
+  { id: 'office_monstera', tx: 1, ty: 1 },
+  { id: 'office_strelitzia', tx: 8, ty: 1 },
+];
 // ältere Spielstände (vor dem Computer-Möbel): der Computer am Platz des früheren festen Hauptrechners, mit Bürostuhl
 const HOUSE_COMPUTER = [
   { id: 'computer_desk', tx: 5, ty: 1, rot: 1 },
@@ -189,8 +200,8 @@ export function ensureDecor() {
   if (!game.decor.houseStart) {
     game.decor.houseStart = true;
     game.decor.houseComputer = true;
-    game.decor.placed.house = [...(game.decor.placed.house ?? []), { ...HOUSE_COMPUTER[0] }];
-    for (const [id, n] of Object.entries(HOUSE_KIT)) giveDecor(id, n);
+    game.decor.houseKit = true;
+    game.decor.placed.house = [...(game.decor.placed.house ?? []), ...HOUSE_COMPUTER.map((d) => ({ ...d })), ...HOUSE_START.map((d) => ({ ...d }))];
   }
   // der Hauptrechner ist ein Möbel geworden (2026-11-24): wer keinen hat, bekommt ihn mit Stuhl an den alten Platz;
   // Möbel mit flip (vorher gespiegelt) haben jetzt eine Ansicht (rot)
@@ -202,6 +213,30 @@ export function ensureDecor() {
       if (DECOR[d.id]?.indoor) delete d.flip;
     }
     if (!placed.some((d) => DECOR[d.id]?.computer) && !game.decor.owned.computer_desk) placed.push(...HOUSE_COMPUTER.map((d) => ({ ...d })));
+  }
+  // der Raum ist kleiner geworden und hat eine Grundausstattung (30.11.2026): ältere Spielstände bekommen sie einmal, wo
+  // der Platz frei ist (Möbel außerhalb des neuen Raums zählen nicht, sie wandern beim Aufbau zurück in die Leiste)
+  if (!game.decor.houseKit) {
+    game.decor.houseKit = true;
+    const placed = (game.decor.placed.house ??= []);
+    const inRoom = (t) => t.tx >= HOUSE_ROOM.tx0 && t.tx <= HOUSE_ROOM.tx1 && t.ty >= HOUSE_ROOM.ty0 && t.ty <= HOUSE_ROOM.ty1;
+    const fits = (d) => decorTiles(d).every(inRoom);
+    const taken = (rug) => new Set(placed.filter((d) => isRug(d.id) === rug && fits(d)).flatMap((d) => decorTiles(d).map((t) => t.tx + ',' + t.ty)));
+    const free = (d) => { const busy = taken(isRug(d.id)); return decorTiles(d).every((t) => inRoom(t) && !busy.has(t.tx + ',' + t.ty)); };
+    // ein Computer, der jetzt außerhalb stünde, rückt samt Stuhl an seinen alten Platz (sonst stünde der Raum ohne da)
+    if (!placed.some((d) => DECOR[d.id]?.computer && fits(d))) {
+      const pc = placed.find((d) => DECOR[d.id]?.computer);
+      for (const [i, home] of HOUSE_COMPUTER.entries()) {
+        const d = i === 0 ? pc : placed.find((p) => p.id === home.id && !fits(p));
+        if (d && free({ ...d, ...home })) Object.assign(d, home);
+      }
+    }
+    for (const d of HOUSE_START) {
+      if (placed.some((p) => p.id === d.id && fits(p))) continue; // (steht schon im Raum)
+      if (!free(d)) continue;
+      placed.push({ ...d });
+      if (game.decor.owned[d.id] > 0) game.decor.owned[d.id]--;
+    }
   }
   // die Wegsteine kamen später zur Grundausstattung: ältere Spielstände bekommen sie einmal dazu
   if (!game.decor.stones) {

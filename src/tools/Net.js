@@ -16,6 +16,11 @@ export default class Net extends ZoneTool {
     if (!super.use()) return;
     this.showSwoosh();
     if (this.id === 'net') this.scene.iceCatch?.netSwing(this.zone); // Eiswelt: an einer Blubberstelle eine Muschel
+    // nach einem fliegenden Schmetterling geschlagen: der entwischt immer (erst landen lassen, siehe Butterfly.js)
+    if (this.id === 'net') {
+      const b = this.scene.animals?.find((x) => x.species === 'butterfly' && x.wildOne && !x.sitting && this.zoneDistance(x) < this.radius * 1.4);
+      if (b) this.scene.butterflyMiss?.(b);
+    }
   }
 
   draw() {

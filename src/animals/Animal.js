@@ -30,6 +30,7 @@ export const SPECIES = {
     footW: 9,
     shadowW: 30,
     catchWith: ['touch', 'lasso'], // womit man es fangen kann: 'touch' (berühren), 'net' (Kescher), 'lasso', 'trap' (Falle)
+    flock: [3, 5], // draußen in kleinen Herden (Nachzügler, siehe Sheep.js): so viele Tiere
   },
   // Hoftiere der Wiese und des Streichelzoos: grasen wie das Schaf (Sheep.js), Fress-Bild ist farm_<Art>_eat.
   // Früher nur Verkleidungen der Schafe beim Bauernhof-Event (alte Spielstände ziehen um, siehe migratePettingZoo)
@@ -47,6 +48,7 @@ export const SPECIES = {
     footW: 11,
     shadowW: 36,
     catchWith: ['touch', 'lasso'],
+    flock: [3, 5],
   },
   pig: {
     texture: 'farm_pig',
@@ -62,6 +64,7 @@ export const SPECIES = {
     footW: 9,
     shadowW: 30,
     catchWith: ['touch', 'lasso'],
+    flock: [3, 5],
   },
   goat: {
     texture: 'farm_goat',
@@ -77,6 +80,7 @@ export const SPECIES = {
     footW: 8,
     shadowW: 28,
     catchWith: ['touch', 'lasso'],
+    flock: [3, 5],
   },
   cat: {
     texture: 'cat',
@@ -1310,7 +1314,7 @@ const ZONE_PULL = 0.7; // so oft läuft ein Tier außerhalb seines Lieblingsorts
 export const FOLLOW_GAP = 34; // Abstand zwischen den Tieren auf der Spur des Spielers
 export const CATCH_DIST = 22; // so nah muss der Spieler ran, um es zu fangen
 const DODGE_TIME = 0.8; // Ausreißer: so lange springt es davon (Sekunden) …
-const DODGE_SPEED = 5; // … so viel schneller als sonst (etwa drei Kacheln weit)
+export const DODGE_SPEED = 5; // … so viel schneller als sonst (etwa drei Kacheln weit)
 const FOOT_H = 3;
 // Die Füße stehen etwas unterhalb der Schattenmitte, sonst wirkt die Figur, als schwebe sie über dem Schatten
 export const SPRITE_SINK = 3;
@@ -2093,13 +2097,19 @@ export default class Animal {
     return true;
   }
 
+  // (steht etwas im Weg: die erste freie Ausweichrichtung wird zur neuen Richtung – sonst probiert es in jedem Bild links
+  // und rechts herum und zappelt; geht gar nichts mehr, hört es auf)
   updateDodge(dt) {
     this.dodgeTime -= dt;
     const step = this.kind.speed * DODGE_SPEED * dt;
     for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
       const a = this.dodgeAway + turn;
-      if (this.move(Math.cos(a) * step, Math.sin(a) * step)) return true;
+      if (this.move(Math.cos(a) * step, Math.sin(a) * step)) {
+        this.dodgeAway = a;
+        return true;
+      }
     }
+    this.dodgeTime = 0;
     return false;
   }
 

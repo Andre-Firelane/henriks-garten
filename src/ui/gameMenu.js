@@ -95,7 +95,7 @@ async function send(b) {
 function render() {
   if (state.view === 'mail') return renderMail();
   panel.innerHTML = `<div class="chest-box menu-box">${CLOSE_BUTTON}
-      <img class="menu-logo" src="assets/logo.png" alt="My Little Zoo">
+      <img class="menu-logo" src="assets/logo.webp" alt="My Little Zoo">
       <h2>${tr('Menü', 'Menu')}</h2>
       <button class="start-btn" data-act="resume">${tr('Weiterspielen', 'Resume')}</button>
       <button class="start-btn" data-act="controls">${tr('Steuerung', 'Controls')}</button>

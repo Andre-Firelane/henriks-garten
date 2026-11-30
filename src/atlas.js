@@ -72,7 +72,9 @@ export async function unpackAtlas(scene) {
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
-      canvas.getContext('2d').drawImage(bitmap, x, y, w, h, 0, 0, w, h);
+      // willReadFrequently: Fläche im normalen Speicher statt auf der Grafikkarte. Sonst muss das Tablet (Android) jede
+      // Fläche beim ersten Malen erst von der Grafikkarte zurückholen, bevor WebGL sie hochlädt: Ruckeln am Spielstart
+      canvas.getContext('2d', { willReadFrequently: true }).drawImage(bitmap, x, y, w, h, 0, 0, w, h);
       canvas.lazyGpu = true; // wie ein geladenes Bild: erst beim ersten Malen auf die Grafikkarte (src/gpuTextures.js)
       if (p.type === 'spritesheet') scene.textures.addSpriteSheet(p.key, canvas, p.cfg);
       else scene.textures.addImage(p.key, canvas);

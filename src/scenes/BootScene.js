@@ -1,7 +1,6 @@
 import { diagMark } from '../diag.js';
 import Phaser from 'phaser';
-import { openStartScreen } from '../ui/startScreen.js';
-import { openFeatureTour, tourSeen } from '../ui/featureTour.js';
+import { openStartScreen, needsStartScreen, startNewGame } from '../ui/startScreen.js';
 import { afterPaint, hideLoading, setLoadingProgress, showLoading } from '../ui/loading.js';
 import { tr } from '../i18n.js';
 import { HD, HD_DIR, hdFactor, shrinkTexture } from '../world/hd.js';
@@ -743,8 +742,8 @@ const CROC_WATER_FRAME = { frameWidth: 64, frameHeight: 44 };
 const GIRAFFE_FRAME = { frameWidth: 104, frameHeight: 168 };
 const GIRAFFE_EAT_FRAME = { frameWidth: 96, frameHeight: 180 };
 const ANIMAL_SOUNDS = {
-  sheep: 'animal_sheep.wav',
-  cat: 'animal_cat.wav',
+  sheep: 'animal_sheep.mp3',
+  cat: 'animal_cat.mp3',
   squirrel: 'animal_squirrel.wav',
   frog: 'animal_frog.mp3',
   zebra: 'animal_zebra.wav',
@@ -755,8 +754,8 @@ const ANIMAL_SOUNDS = {
   cow: 'animal_cow.wav',
   pig: 'animal_pig.wav',
   goat: 'animal_goat.wav',
-  fish: 'animal_fish.wav',
-  koi: 'animal_fish.wav', // derselbe Platscher wie beim Fisch
+  fish: 'animal_fish.mp3',
+  koi: 'animal_fish.mp3', // derselbe Platscher wie beim Fisch
   wolf: 'animal_wolf.wav', // Knurren beim Fangen
   gnu: 'animal_gnu.wav', // Grunzen (beim Fangen und aus der Herde)
   hyena: 'animal_hyena.wav', // kurzes Kichern beim Fangen
@@ -791,7 +790,7 @@ export default class BootScene extends Phaser.Scene {
   create() {
     hideLoading();
     const atlasReady = loadAtlasManifest(USE_WEBP, HD_DIR); // Atlanten (src/atlas.js): wo die Bilder auf den Blättern liegen
-    const menu = () => openStartScreen(async (data) => {
+    const launch = async (data) => {
       await atlasReady;
       loadingStart(); // (CrazyGames: Laden beginnt)
       // Startgebiet: gespeichert, zum Ausprobieren über die Adresse (?level=forest) oder der Tierpark
@@ -823,9 +822,15 @@ export default class BootScene extends Phaser.Scene {
       });
       this.queueAssets((key, sound) => isFirstAsset(key, sound) || startGroups.includes(groupOf(key, sound)));
       this.load.start();
-    });
-    if (tourSeen()) menu();
-    else openFeatureTour(menu); // allererster Start: erst die kleine Vorschau
+    };
+    // neue Spieler: ohne Vorschau und Startbildschirm gleich ins Spiel (höchstens ein Klick bis zum Spielen, CrazyGames);
+    // Rückkehrer wählen auf dem Startbildschirm (Weiterspielen ist der eine Klick). Die frühere Vorschau (featureTour.js)
+    // zeigt das Spiel nicht mehr beim Start
+    if (needsStartScreen()) openStartScreen(launch);
+    else {
+      startNewGame();
+      launch({});
+    }
   }
 
   // nächstes Paket im Hintergrund laden, danach das übernächste usw.
@@ -1127,7 +1132,7 @@ export default class BootScene extends Phaser.Scene {
     load.audio('step_snow', 'assets/sounds/step_snow.wav'); // ... im Schnee (Eiswelt, stepSound in levels.js)
     load.audio('whoosh', 'assets/sounds/whoosh.wav'); // beim Einsetzen eines Werkzeugs
     load.audio('trap', 'assets/sounds/trap.wav'); // Falle schnappt zu
-    load.audio('car', 'assets/sounds/car.wav'); // Auto fährt los (Schnellreise)
+    load.audio('car', 'assets/sounds/car.mp3'); // Auto fährt los (Schnellreise)
     // Tierrufe beim Fangen; Tierarten ohne Eintrag bleiben still
     for (const [species, file] of Object.entries(ANIMAL_SOUNDS)) load.audio(`animal_${species}`, `assets/sounds/${file}`);
     queueAtlasSheets(this.load); // die Atlas-Blätter für die Bilder, die von dort kommen

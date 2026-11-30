@@ -18,7 +18,7 @@
     <meta property="og:image:alt" content="Screenshots from My Little Zoo with the game logo in the middle" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://my-little-zoo-game.com/og-image.jpg" />
-    <link rel="preload" as="image" href="assets/logo.png" />
+    <link rel="preload" as="image" href="assets/logo.webp" />
     <style>
       html, body {
         margin: 0; height: 100%; background: #2d4a22; overflow: hidden;
@@ -168,10 +168,6 @@
       #speech .speech-choices button { font: bold 14px "Trebuchet MS", Arial, sans-serif; padding: 5px 16px; border-radius: 10px; border: 2px solid #6b4224; background: #f4dcae; color: #3a2414; cursor: pointer; }
       #speech .speech-choices button:first-child { background: #5fae4a; color: #fff; }
       @media (max-width: 900px), (max-height: 500px) { #speech { font-size: 14px; padding: 8px 12px 20px; } #speech-toast { font-size: 12px; top: 64px; } }
-      /* gesperrte Gebiete auf der Weltkarte */
-      .travel-map .place.locked { filter: grayscale(1); opacity: 0.55; cursor: not-allowed; }
-      .travel-map .place.locked:hover { transform: translate(-50%, -50%); border-color: #6b4224; box-shadow: none; }
-      .travel-map .place-group > .place.locked:hover { transform: none; border-color: #6b4224; box-shadow: none; }
       #tools { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 10px; pointer-events: none; }
       .tool {
         display: flex; align-items: center; gap: 8px; padding: 6px 16px 6px 6px;
@@ -191,6 +187,29 @@
         opacity: 0; pointer-events: none; box-sizing: border-box;
       }
       #toast .animal { font-size: 14px; }
+      /* Fang-Meldung (catchLine in GardenScene): helle Karte mit Rahmen in der Farbe der Seltenheit, Bild, Name, Schild,
+         Anzahl; Hinweise (z. B. Gehege voll) darunter */
+      #toast.catch-toast {
+        padding: 8px 18px 10px; color: #3a2414; background: linear-gradient(#fffaf0, #f4dcae);
+        border: 3px solid var(--rar, #5fa63c); border-radius: 14px; box-shadow: 0 4px 0 rgba(43, 29, 20, 0.35), 0 0 18px var(--rar-glow, transparent);
+      }
+      #toast.catch-toast.show { animation: catch-toast 4.5s ease forwards; }
+      @keyframes catch-toast { 0% { opacity: 0; transform: translate(-50%, -10px) scale(0.92); } 7% { opacity: 1; transform: translate(-50%, 0) scale(1.04); } 12%, 82% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, 0) scale(1); } }
+      #toast .catch-line { display: inline-flex; align-items: center; gap: 12px; text-align: left; }
+      #toast.catch-toast .catch-line .animal { font-size: 17px; }
+      .catch-text { display: flex; flex-direction: column; gap: 3px; }
+      .catch-text b { font-size: 22px; line-height: 1.1; }
+      .catch-text > span { display: flex; align-items: center; gap: 6px; }
+      .catch-tag { padding: 1px 9px; border-radius: 10px; font-size: 13px; color: #fff; }
+      .catch-new { background: #e8483f; }
+      .catch-count { font-size: 16px; font-weight: bold; color: #6b4224; }
+      @media (max-width: 900px), (max-height: 500px) {
+        #toast.catch-toast { padding: 5px 12px 6px; border-width: 2px; }
+        #toast.catch-toast .catch-line .animal { font-size: 12px; }
+        .catch-text b { font-size: 16px; }
+        .catch-tag { font-size: 11px; }
+        .catch-count { font-size: 13px; }
+      }
       /* kleine Bildschirme (Handy): Meldungen etwas kleiner (Position: zwischen Abzeichen und Knöpfen, siehe showToast) */
       @media (max-width: 900px), (max-height: 500px) {
         #toast { padding: 5px 10px; font-size: 13px; }
@@ -311,13 +330,6 @@
       @media (max-width: 600px) { body.touch #tip { bottom: 150px; max-width: 92%; } } /* hochkant: über dem Aktionsknopf */
       @media (max-width: 900px), (max-height: 500px) { #tip { font-size: 13px; padding: 6px 12px; } }
       /* Weltkarte im Mini-Tutorial: hüpfender Pfeil rechts neben dem Ziel und ein Hinweis */
-      .travel-map .place > .tut-arrow {
-        position: absolute; left: 100%; top: 50%; margin-left: 4px; transform: translateY(-50%); pointer-events: none;
-        font: bold 4em/1 Arial, sans-serif; color: #e8483f; text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 0 8px #fff, 0 3px 4px rgba(0, 0, 0, 0.5); animation: tut-bounce 0.8s ease-in-out infinite; z-index: 3;
-      }
-      /* im Tierpark-Schild ist die Schrift viel kleiner (und die Regel für die Beschriftungen greift): feste Größe, etwas größer als an den Welten */
-      .travel-map .place-group > .place > span.tut-arrow { font-size: clamp(40px, 5.2cqw, 64px) !important; margin-top: 0 !important; } /* !important: die Schriftgrößen der Beschriftungen (weiter unten) dürfen ihn nicht verkleinern */
-      .travel-map .place > .tut-arrow.left { left: auto; right: 100%; margin: 0 4px 0 0; animation-name: tut-bounce-left; }
       @keyframes tut-bounce { 50% { transform: translate(14px, -50%); } }
       @keyframes tut-bounce-left { 50% { transform: translate(-14px, -50%); } }
       /* der Hinweis liegt auf dem leeren Spruchband unten in der Karte (so passt er auch auf dem Handy ins Bild) */
@@ -334,89 +346,106 @@
         background: rgba(20, 14, 8, 0.6); font: 15px/1.3 "Trebuchet MS", Arial, sans-serif; color: #2b1d14;
       }
       #travel.show { display: flex; }
-      .travel-box { width: min(98vw, calc(92vh * 1024 / 572)); text-align: center; }
-      /* Handy: 100vh ist dort höher als das sichtbare Bild (Adressleiste), dvh nicht */
-      @supports (height: 1dvh) { .travel-box { width: min(98vw, calc((92dvh - 30px) * 1024 / 572)); } }
-      /* auf dem Handy ist die Karte größer als die Tafel (--map-zoom) und lässt sich mit dem Finger verschieben */
-      .travel-scroll { border-radius: 12px; }
-      /* Handy: die Karte füllt den ganzen Bildschirm (mindestens so hoch und so breit wie er, mal --map-zoom) und lässt sich
-         verschieben; Schließen oben rechts und der Hinweis unten liegen darüber */
-      .travel-box.phone { position: fixed; inset: 0; width: auto; }
-      .travel-box.phone .travel-scroll { position: absolute; inset: 0; overflow: auto; border-radius: 0; -webkit-overflow-scrolling: touch; }
-      .travel-box.phone .travel-map { width: calc(max(100vw, 100dvh * 1024 / 572) * var(--map-zoom, 1)); border-radius: 0; box-shadow: none; }
-      .travel-box.phone > .ov-close { position: absolute; top: 10px; right: 10px; margin: 0; z-index: 4; }
-      .travel-box.phone > .travel-hint:not(.tut) {
-        position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
-        margin: 0; z-index: 3; pointer-events: none; font-size: 13px; padding: 4px 12px; border-radius: 12px;
-        background: rgba(43, 29, 20, 0.82); text-shadow: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      /* Weltenmenü (src/ui/travelMap.js): große Kacheln je Welt, 4 nebeneinander (schmaler: 3 bzw. 2), lässt sich verschieben */
+      .travel-box.worlds {
+        display: flex; flex-direction: column; width: min(97vw, 1240px); height: min(96vh, 980px); height: min(96dvh, 980px); overflow: auto;
+        box-sizing: border-box; padding: 8px 14px 14px;
+        background: #f4dcae; border: 4px solid #6b4224; border-radius: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
       }
-      .travel-map {
-        position: relative; width: calc(100% * var(--map-zoom, 1)); aspect-ratio: 1024 / 572; border-radius: 12px;
-        background: url(assets/worldmap.jpg) center / 100% 100%; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-        container-type: inline-size; /* die Schilder richten ihre Größe nach der Kartenbreite (cqw) */
+      /* Kopfzeile: Überschrift, Hinweis (bzw. Mavis Hinweis) und Schließen nebeneinander */
+      .w-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+      .w-head > .ov-close { margin: 0 0 0 auto; flex: none; }
+      .w-title { margin: 0; font: bold 22px "Trebuchet MS", Arial, sans-serif; color: #3a2414; white-space: nowrap; }
+      /* alle Kacheln gleich hoch: die Zeilen teilen sich die Höhe, das Bild nimmt, was übrig bleibt */
+      .worlds-grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(270px, 1fr); gap: 12px; padding-top: 8px; }
+      @media (max-width: 820px) { .worlds-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } }
+      @media (max-width: 540px) { .worlds-grid { grid-template-columns: repeat(2, 1fr); } }
+      .world {
+        position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 0 0 8px; margin: 0;
+        border: 3px solid #6b4224; border-radius: 14px; background: #fffaf0; text-align: left;
+        font: 14px/1.2 "Trebuchet MS", Arial, sans-serif; color: #3a2414; box-shadow: 0 3px 0 rgba(43, 29, 20, 0.35);
       }
-      .travel-map .place {
-        position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center;
-        padding: 3px 2px 4px; border: 3px solid #6b4224; border-radius: 12px; background: rgba(244, 220, 174, 0.92);
-        font: bold 13px "Trebuchet MS", Arial, sans-serif; color: #3a2414; cursor: pointer; transition: transform 0.12s;
+      button.world { cursor: pointer; transition: transform 0.12s; }
+      button.world:hover, button.world.selected { transform: translateY(-3px) scale(1.02); border-color: #e8a830; box-shadow: 0 0 0 4px rgba(255, 210, 90, 0.8); z-index: 1; }
+      .w-img {
+        position: relative; display: block; flex: 0 0 60%; border-radius: 11px 11px 0 0; overflow: hidden; /* in allen Kacheln gleich hoch: Text beginnt überall auf einer Linie */
+        background: #9cc46a center / cover no-repeat;
       }
-      .travel-map .place > span { font-size: 0.9em; line-height: 1.15; margin-top: 0.45em; } /* lange Namen wie "Bambuswald" passen hinein; etwas Abstand zum Bild */
-      /* Tierbild mittig in seinem Feld statt unten: flache Tiere (Fisch) stehen sonst direkt auf dem Namen */
-      .travel-map .place > .animal-box { align-items: center; }
-      .travel-map .place small { display: block; font-size: 0.85em; font-weight: normal; }
-      /* Wetterphase der Savanne mit Countdown: gut lesbar unter dem Schild */
-      .travel-map .place > .season-tag {
-        position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; padding: 2px 8px; pointer-events: none;
-        font: bold 1.15em/1.3 "Trebuchet MS", Arial, sans-serif; color: #3a2414; white-space: nowrap;
-        background: rgba(255, 248, 230, 0.95); border: 2px solid #6b4224; border-radius: 10px; box-shadow: 0 2px 0 rgba(43, 29, 20, 0.35);
+      /* Ausschnitt der alten Weltkarte mit Nadel (wohin die Reise geht) */
+      .w-mini {
+        position: absolute; left: 6px; bottom: 6px; width: 28%; max-width: 96px; aspect-ratio: 1024 / 572; border: 2px solid #6b4224; border-radius: 6px;
+        background: url(assets/worldmap.jpg) 0 0 / 400% 400% no-repeat; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
       }
-      /* alle Schilder gleich groß und quadratisch, das Tierbild mittig im Quadrat. Sie wachsen und schrumpfen mit der Karte
-         (13px Schrift bei großer Karte), sonst überlappen sich auf dem Handy Tierpark, Wiese und Wald */
-      .travel-map .place { width: 6.2em; height: 6.2em; justify-content: center; box-sizing: border-box; font-size: clamp(8px, 1.1cqw, 13px); }
-      .animal-box { display: inline-flex; align-items: flex-end; justify-content: center; }
-      .travel-map .place:hover, .travel-map .place.selected {
-        z-index: 1;
-        transform: translate(-50%, -50%) scale(1.15); border-color: #e8a830; box-shadow: 0 0 0 4px rgba(255, 210, 90, 0.8);
+      .w-pin {
+        position: absolute; width: 9px; height: 9px; margin: -6px 0 0 -6px; border-radius: 50%; background: #e8483f; border: 2px solid #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); animation: w-pin 1.6s ease-in-out infinite;
       }
-      .travel-map .place.here { opacity: 0.75; cursor: default; border-style: dashed; }
-      /* hier läuft gerade ein Event: goldener, pulsierender Rahmen und darüber ein Schild mit Name und Restzeit */
-      .travel-map .place.event, .travel-map .place-group.event { border-color: #ffb21a; animation: map-event 1.4s ease-in-out infinite; }
-      .travel-map .place.event.here { opacity: 1; }
-      .travel-map .place-group.event > .place.event { border-color: #ffb21a; box-shadow: 0 0 0 2px #ffd34d; }
+      @keyframes w-pin { 50% { transform: scale(1.35); } }
+      .w-tags { position: absolute; top: 6px; left: 6px; right: 6px; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
+      .w-tag {
+        padding: 1px 7px; font: bold 12px/1.3 "Trebuchet MS", Arial, sans-serif; color: #3a2414; white-space: nowrap;
+        background: rgba(255, 248, 230, 0.95); border: 2px solid #6b4224; border-radius: 9px;
+      }
+      .w-tag.event { background: #ffd34d; border-color: #8a5a12; }
+      .w-here {
+        position: absolute; right: 6px; bottom: 6px; padding: 1px 8px; font: bold 12px/1.4 "Trebuchet MS", Arial, sans-serif;
+        color: #fff; background: rgba(43, 29, 20, 0.8); border-radius: 9px;
+      }
+      .w-name { padding: 0 10px; font: bold 18px/1.15 "Trebuchet MS", Arial, sans-serif; }
+      .w-count { padding: 0 10px; font-size: 13px; color: #6b4224; }
+      .w-count b { font-size: 15px; }
+      .w-animals { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 3px 6px; padding: 0 8px; font-size: 12px; min-height: 0; overflow: hidden; }
+      .w-animal { display: inline-flex; }
+      .w-animal.sil .animal { filter: brightness(0); opacity: 0.3; } /* noch nicht gefangen: nur der Umriss */
+      .w-lock { padding: 2px 10px; color: #6b4224; font-size: 13px; }
+      .world.locked { cursor: not-allowed; }
+      .world.locked .w-img, .world.locked .w-name { filter: grayscale(1); opacity: 0.6; }
+      .world.here { cursor: default; }
+      .world.here:hover { transform: none; border-color: #6b4224; box-shadow: 0 3px 0 rgba(43, 29, 20, 0.35); }
+      /* hier läuft gerade ein Event: goldener, pulsierender Rahmen */
+      .world.event, .w-parts .place.event { border-color: #ffb21a; animation: map-event 1.4s ease-in-out infinite; }
       @keyframes map-event {
         0%, 100% { box-shadow: 0 0 0 3px #ffd34d, 0 0 10px 3px rgba(255, 190, 40, 0.75); }
         50% { box-shadow: 0 0 0 5px #ffe27a, 0 0 22px 8px rgba(255, 200, 60, 1); }
       }
-      .travel-map .event-tag {
-        position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 7px; padding: 2px 8px; pointer-events: none;
-        font: bold 1.05em/1.25 "Trebuchet MS", Arial, sans-serif; color: #3a2414; white-space: nowrap; text-align: center;
-        background: #ffd34d; border: 2px solid #8a5a12; border-radius: 10px; box-shadow: 0 2px 0 rgba(43, 29, 20, 0.35);
+      /* Tierpark: ein Feld je Abschnitt */
+      .w-parts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; padding: 0 8px; }
+      .w-parts .place {
+        position: relative; display: flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; margin: 0; min-height: 34px;
+        border: 2px solid #6b4224; border-radius: 9px; background: #f4dcae; cursor: pointer; text-align: left;
+        font: bold 12px/1.1 "Trebuchet MS", Arial, sans-serif; color: #3a2414;
       }
-      /* größeres Schild mit mehreren Zielen (Tierpark: Zentrum und Reptilienhaus), die Felder übereinander */
-      .travel-map .place-group {
-        position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 0.25em; width: 7.4em;
-        padding: 0.2em 0.3em 0.35em; box-sizing: border-box; border: 3px solid #6b4224; border-radius: 12px; background: rgba(214, 186, 136, 0.95);
-        font-size: clamp(8px, 1.1cqw, 13px);
+      .w-parts .place:hover, .w-parts .place.selected { border-color: #e8a830; box-shadow: 0 0 0 3px rgba(255, 210, 90, 0.8); }
+      .w-parts .place.here { border-style: dashed; opacity: 0.75; cursor: default; }
+      .w-parts .place.locked { filter: grayscale(1); opacity: 0.5; cursor: not-allowed; }
+      /* Mavis Pfeil über dem Ziel */
+      .world .tut-arrow, .w-parts .tut-arrow {
+        position: absolute; left: 50%; bottom: 100%; margin-bottom: -6px; transform: translateX(-50%); pointer-events: none; z-index: 3;
+        font: bold 44px/1 Arial, sans-serif; color: #e8483f; text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 3px 4px rgba(0, 0, 0, 0.5);
+        animation: w-arrow 0.8s ease-in-out infinite;
       }
-      /* Überschrift "Tierpark": dunkles Schild mit großer heller Schrift, damit sie sich von den Feldern darunter abhebt */
-      .travel-map .place-group > .group-title {
-        margin: 0 -0.05em 0.05em; padding: 0.12em 0.2em; border-radius: 8px; background: #6b4224; box-shadow: 0 2px 0 #3a2414;
-        font: bold 1.45em/1.15 "Trebuchet MS", Arial, sans-serif; color: #ffe9a8; letter-spacing: 0.02em; text-shadow: 0 1px 0 #2b1d14;
+      .w-parts .tut-arrow.side { left: 100%; bottom: auto; top: 50%; margin: 0 0 0 -4px; transform: translateY(-50%); font-size: 30px; animation-name: w-arrow-side; }
+      @keyframes w-arrow-side { 50% { transform: translate(8px, -50%); } }
+      @keyframes w-arrow { 50% { transform: translate(-50%, -10px); } }
+      .travel-box.worlds .travel-hint { margin: 0; color: #6b4224; text-shadow: none; font-size: 14px; }
+      .travel-box.worlds .travel-hint.tut { position: static; }
+      /* Handy: kleiner und dichter */
+      @media (max-height: 500px), (max-width: 700px) {
+        .travel-box.worlds { padding: 6px 8px 8px; border-width: 3px; }
+        .w-title { font-size: 16px; }
+        .w-head { margin-bottom: 4px; }
+        .worlds-grid { grid-auto-rows: minmax(240px, 1fr); }
+        .w-img { flex-basis: 52%; }
+        .world { font-size: 12px; padding-bottom: 5px; gap: 2px; }
+        .w-name { font-size: 14px; padding: 0 6px; }
+        .w-count { padding: 0 6px; }
+        .w-animals { font-size: 9px; padding: 0 5px; }
+        .w-count { font-size: 11px; padding: 0 6px; }
+        .w-count b { font-size: 12px; }
+        .w-parts .place { min-height: 26px; font-size: 10px; }
+        .world .tut-arrow { font-size: 32px; }
+        .travel-box.worlds .travel-hint { font-size: 13px; }
       }
-      .travel-map .place-group > .place { position: relative; transform: none; width: 100%; height: 5.2em; font-size: 1em; border-width: 2px; }
-      .travel-map .place-group > .place:hover, .travel-map .place-group > .place.selected { transform: scale(1.06); }
-      .travel-map .place-group > .place > span { font-size: 0.82em; margin-top: 0.3em; } /* "Reptilienhaus" passt hinein */
-      /* Hauptziel (Tierpark-Zentrum) größer als das zweite Auto (Reptilienhaus) */
-      .travel-map .place-group > .place:not(.main) { height: 3.9em; }
-      .travel-map .place-group > .place:not(.main) > .animal-box { font-size: 0.68em; }
-      .travel-map .place-group > .place.main { height: 6.6em; }
-      .travel-map .place-group > .place.main > .animal-box { font-size: 1.2em; }
-      .travel-map .place-group > .place.main > span { font-size: 0.95em; }
-      /* Handy: die beiden kleineren Felder (Savanne & Aquarium, Bambuswald & Dschungel) größer, damit man sie gut trifft */
-      .travel-box.phone .travel-map .place-group { width: 8.6em; }
-      .travel-box.phone .travel-map .place-group > .place:not(.main) { height: 5em; }
-      .travel-box.phone .travel-map .place-group > .place:not(.main) > .animal-box { font-size: 0.85em; }
-      .travel-box.phone .travel-map .place-group > .place:not(.main) > span { font-size: 0.9em; }
       .travel-hint { margin: 6px 0 0; color: #fff8e6; font-size: 16px; text-shadow: 0 1px 2px #000; }
       /* Übersicht (Taste I) */
       #journal {
@@ -1033,7 +1062,7 @@
         width: min(360px, 80vw); padding: 16px 20px 20px; text-align: center;
         background: rgba(30, 22, 12, 0.72); border-radius: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
       }
-      /* Logo (public/assets/logo.png, siehe tools/make-logo.js) auf Lade- und Startbildschirm und im Menü */
+      /* Logo (public/assets/logo.webp, kleiner als das PNG; siehe tools/make-logo.js) auf Lade- und Startbildschirm und im Menü */
       .loading-logo { display: block; width: 100%; max-width: 320px; aspect-ratio: 720 / 396; margin: -46px auto 4px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)); }
       .loading-text { margin: 0 0 14px; }
       .loading-bar { height: 16px; border: 3px solid #6b4224; border-radius: 10px; background: #f4dcae; overflow: hidden; box-shadow: 0 3px 0 #2b1d14; }
@@ -1271,7 +1300,7 @@
   <body>
     <div id="game"></div>
     <!-- Ladeanzeige (siehe src/ui/loading.js): gleich beim Öffnen der Seite zu sehen -->
-    <div id="loading" class="show"><div class="loading-box"><img class="loading-logo" src="assets/logo.png" alt="My Little Zoo"><p class="loading-text">Das Spiel wird geladen …</p><div class="loading-bar"><div class="loading-fill"></div></div></div></div>
+    <div id="loading" class="show"><div class="loading-box"><img class="loading-logo" src="assets/logo.webp" alt="My Little Zoo"><p class="loading-text">Das Spiel wird geladen …</p><div class="loading-bar"><div class="loading-fill"></div></div></div></div>
     <script>
       // Ladeanzeige gleich in der richtigen Sprache (dieselbe Regel wie in src/i18n.js)
       (function () {

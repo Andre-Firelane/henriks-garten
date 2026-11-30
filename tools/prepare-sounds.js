@@ -1,6 +1,7 @@
 // Bereitet Geräusche aus "Sounds/" fürs Spiel auf: schneidet den passenden Ausschnitt heraus, blendet sanft
 // ein und aus, rechnet sehr hohe Abtastraten herunter und gleicht die Lautstärke an.
-// Ergebnis landet in public/assets/sounds/. MP3-Dateien ohne Ausschnitt werden unverändert kopiert;
+// Ergebnis landet in public/assets/sounds/ (als WAV, oder als MP3, wenn das Ziel auf .mp3 endet: die großen Töne, die zum
+// Start laden). MP3-Dateien ohne Ausschnitt werden unverändert kopiert;
 // soll aus einer MP3 ein Stück herausgeschnitten werden, wird sie mit ffmpeg entpackt (muss installiert sein).
 // Aufruf: npm run sounds
 import fs from 'node:fs';
@@ -38,11 +39,11 @@ const SOUNDS = [
   // Schritt drinnen (Haupthaus, Hütten, Aquarium): der erste Schritt aus der Aufnahme im Flur
   ['Sounds/Footsteps In Hallway Sound Effect.mp3', 'public/assets/sounds/step_indoor.wav', 0.66, 0.3, 0.8],
   // Tierrufe beim Fangen (der Name hinter "animal_" ist die Tierart)
-  ['Sounds/schaf.wav', 'public/assets/sounds/animal_sheep.wav', 0.85, 0.85, 0.8],
-  ['Sounds/katze.wav', 'public/assets/sounds/animal_cat.wav', 0.05, 0.75, 0.8],
+  ['Sounds/schaf.wav', 'public/assets/sounds/animal_sheep.mp3', 0.85, 0.85, 0.8],
+  ['Sounds/katze.wav', 'public/assets/sounds/animal_cat.mp3', 0.05, 0.75, 0.8],
   ['Sounds/eichhörnchen.wav', 'public/assets/sounds/animal_squirrel.wav', 0, 1.15, 0.8],
   ['Sounds/frosch.mp3', 'public/assets/sounds/animal_frog.mp3'],
-  ['Sounds/Fisch.mp3', 'public/assets/sounds/animal_fish.wav', 1.15, 0.9, 0.8], // nur der erste Platscher
+  ['Sounds/Fisch.mp3', 'public/assets/sounds/animal_fish.mp3', 1.15, 0.9, 0.8], // nur der erste Platscher
   // Bauernhof-Event: die Schafe sehen aus und klingen wie Kühe, Schweine und Ziegen (je der erste Ruf)
   ['Sounds/Kuh.mp3', 'public/assets/sounds/animal_cow.wav', 0.36, 2.4, 0.8],
   ['Sounds/Schwein.mp3', 'public/assets/sounds/animal_pig.wav', 0.2, 1.45, 0.8],
@@ -59,7 +60,7 @@ const SOUNDS = [
   // Schwung beim Einsetzen eines Werkzeugs
   ['Sounds/whoosh.wav', 'public/assets/sounds/whoosh.wav', 0, 0.2, 0.8],
   // Auto springt an und fährt los (Schnellreise)
-  ['Sounds/Auto.mp3', 'public/assets/sounds/car.wav', 0, 4.5, 0.8],
+  ['Sounds/Auto.mp3', 'public/assets/sounds/car.mp3', 0, 4.5, 0.8],
   // Falle schnappt zu, wenn ein Tier hineingeht
   ['Sounds/Falle.wav', 'public/assets/sounds/trap.wav', 0, 0.5, 0.8],
   // Hintergrundgeräusche der Level (laufen in Dauerschleife, siehe ambient in levels.js)
@@ -157,7 +158,12 @@ for (const [src, dest, start, seconds, peak] of SOUNDS) {
   for (let i = fadeFrom; i < out.length; i++) out[i] *= 1 - (i - fadeFrom) / (out.length - fadeFrom);
   const max = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1;
   for (let i = 0; i < out.length; i++) out[i] *= peak / max;
-  writeWav(dest, rate, out);
+  if (/\.mp3$/i.test(dest)) {
+    // Ziel MP3 (Töne, die zum Start laden: viel kleiner als WAV): erst WAV, dann mit ffmpeg packen
+    const tmp = path.join(os.tmpdir(), `sound-out-${process.pid}.wav`);
+    writeWav(tmp, rate, out);
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '96k', dest]);
+  } else writeWav(dest, rate, out);
   console.log(`${dest}: ${(out.length / rate).toFixed(2)} s, verstärkt x${(peak / max).toFixed(1)}`);
 }
 
