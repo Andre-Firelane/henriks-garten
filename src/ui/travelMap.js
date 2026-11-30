@@ -55,16 +55,17 @@ export function openTravelMap(places, current, onTravel, onClose, opts = {}) {
     return `${home}<span class="w-animals">${icons}</span>`;
   };
   const tile = (p) => {
-    const cls = `place world${p.id === current ? ' here' : ''}${p.locked ? ' locked' : ''}${p.events?.length ? ' event' : ''}`;
+    const cls = `place world${p.id === current ? ' here' : ''}${p.locked ? ' locked' : ''}${p.events?.length ? ' event' : ''}${p.id === opts.point ? ' point' : ''}`;
     if (p.parts) {
       // Tierpark: die Kachel selbst ist kein Ziel, nur ihre Felder
       const parts = p.parts
         .map((q) => `<button class="place part${q.id === current ? ' here' : ''}${q.locked ? ' locked' : ''}${q.event ? ' event' : ''}" data-id="${q.id}">${animalIconSquare(q.icon, 2.2)}<span>${q.name}</span>${arrow(q.id, true)}</button>`)
         .join('');
-      return `<div class="world park${p.events?.length ? ' event' : ''}">${picture(p, false)}<span class="w-name">${p.name}</span><span class="w-parts">${parts}</span></div>`;
+      return `<div class="world park${p.events?.length ? ' event' : ''}${p.parts.some((q) => q.id === opts.point) ? ' point' : ''}">${picture(p, false)}<span class="w-name">${p.name}</span><span class="w-parts">${parts}</span></div>`;
     }
     const foot = p.locked ? `<span class="w-lock">🔒 ${p.lockedBy ?? tr('gesperrt', 'locked')}</span>` : animals(p);
-    return `<button class="${cls}" data-id="${p.id}">${picture(p, p.id === current)}<span class="w-name">${p.name}</span>${foot}${arrow(p.id)}</button>`;
+    // (Mavis Pfeil im Bild, nicht darüber: über der Kachel schneidet ihn auf dem Handy der Rand des Menüs ab)
+    return `<button class="${cls}" data-id="${p.id}">${picture(p, p.id === current)}${arrow(p.id)}<span class="w-name">${p.name}</span>${foot}</button>`;
   };
   // (der Hinweis steht oben neben der Überschrift: so bleibt für die Kacheln die ganze Höhe)
   panel.innerHTML = `<div class="travel-box worlds${IS_PHONE ? ' phone' : ''}">

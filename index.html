@@ -419,14 +419,17 @@
       .w-parts .place.here { border-style: dashed; opacity: 0.75; cursor: default; }
       .w-parts .place.locked { filter: grayscale(1); opacity: 0.5; cursor: not-allowed; }
       /* Mavis Pfeil über dem Ziel */
+      /* Mavis Ziel: roter, pulsierender Rahmen; der Pfeil oben im Bild (darüber schnitte ihn auf dem Handy der Rand ab) */
+      .world.point { border-color: #e8483f; animation: w-point 1.2s ease-in-out infinite; }
+      @keyframes w-point { 50% { box-shadow: 0 0 0 4px rgba(232, 72, 63, 0.55), 0 3px 0 rgba(43, 29, 20, 0.35); } }
       .world .tut-arrow, .w-parts .tut-arrow {
-        position: absolute; left: 50%; bottom: 100%; margin-bottom: -6px; transform: translateX(-50%); pointer-events: none; z-index: 3;
+        position: absolute; left: 50%; top: 4px; transform: translateX(-50%); pointer-events: none; z-index: 3;
         font: bold 44px/1 Arial, sans-serif; color: #e8483f; text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 3px 4px rgba(0, 0, 0, 0.5);
         animation: w-arrow 0.8s ease-in-out infinite;
       }
-      .w-parts .tut-arrow.side { left: 100%; bottom: auto; top: 50%; margin: 0 0 0 -4px; transform: translateY(-50%); font-size: 30px; animation-name: w-arrow-side; }
+      .w-parts .tut-arrow.side { left: 100%; top: 50%; margin: 0 0 0 -4px; transform: translateY(-50%); font-size: 30px; animation-name: w-arrow-side; }
       @keyframes w-arrow-side { 50% { transform: translate(8px, -50%); } }
-      @keyframes w-arrow { 50% { transform: translate(-50%, -10px); } }
+      @keyframes w-arrow { 50% { transform: translate(-50%, 8px); } }
       .travel-box.worlds .travel-hint { margin: 0; color: #6b4224; text-shadow: none; font-size: 14px; }
       .travel-box.worlds .travel-hint.tut { position: static; }
       /* Handy: kleiner und dichter */

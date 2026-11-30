@@ -198,7 +198,37 @@ export function placeSpeech(x, y) {
 // text: ein Satz oder mehrere (Liste) – mehrere kommen nacheinander, jeder als eigene kurze Blase (antippen: weiter)
 // opts.name / opts.face: wer spricht (Name und CSS-Klasse fürs Gesicht, z. B. 'nuggets'; sonst Mavi)
 let toastWho = { name: 'Mavi', face: '' };
+
+// Meldungen oben nacheinander statt übereinander (auf dem Handy liegen Fangmeldung, Erfolgstafel und Mavis Blase sonst
+// aufeinander): markBusy(ms) – gerade steht etwas (z. B. die Fangmeldung); inTurn(fn, ms) – fn erst, wenn nichts mehr
+// steht, in der Reihenfolge des Aufrufs; ms: so lange belegt es danach selbst den Platz (Mavis Blase: 0, nichts wartet
+// auf sie)
+const turns = [];
+let busyUntil = 0;
+let turnTimer = null;
+export function markBusy(ms) {
+  busyUntil = Math.max(busyUntil, performance.now() + ms);
+  pumpTurns();
+}
+export function inTurn(fn, ms = 0) {
+  turns.push({ fn, ms });
+  pumpTurns();
+}
+function pumpTurns() {
+  clearTimeout(turnTimer);
+  while (turns.length && performance.now() >= busyUntil) {
+    const t = turns.shift();
+    t.fn();
+    if (t.ms) busyUntil = performance.now() + t.ms;
+  }
+  if (turns.length) turnTimer = setTimeout(pumpTurns, busyUntil - performance.now() + 50);
+}
+
 export function sayToast(text, opts = {}) {
+  inTurn(() => showSayToast(text, opts));
+}
+
+function showSayToast(text, opts) {
   ensure();
   toastWho = { name: opts.name ?? 'Mavi', face: opts.face ?? '' };
   if (Array.isArray(text)) {

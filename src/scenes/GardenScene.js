@@ -231,7 +231,7 @@ import { activeId, activeStep, countStoryCatch, isUnlocked, skipStory, storyAt }
 import { RARE_WISH_CHANCE, THANK_DIST, canWish, canWishSkin, ensureWishes, openWishes, wishHearts, wishIcon, wishKey, wishName } from '../world/wishes.js';
 import Mavi from '../npc/Mavi.js';
 import Nuggets, { cardTip, markGuide } from '../npc/Nuggets.js';
-import { isSpeaking, sayToast, speechNext } from '../ui/speech.js';
+import { inTurn, isSpeaking, markBusy, sayToast, speechNext } from '../ui/speech.js';
 
 const MAP_REROLLS = 3; // Expedition: so oft darf man die Karten für die nächste Map neu würfeln
 
@@ -4789,14 +4789,15 @@ export default class GardenScene extends Phaser.Scene {
 
   // Aufgabe aus Mavis Geschichte geschafft (die Herzen gibt Mavi): eine kleine Feier mit der nächsten Aufgabe
   storySuccess(step) {
-    this.time.delayedCall(400, () => {
+    // (nach der Fangmeldung, vor Mavis Blase: inTurn in speech.js)
+    inTurn(() => {
       const box = document.getElementById('success');
       const next = activeStep();
       box.innerHTML = `${tr(`<b>Aufgabe geschafft!</b>`, `<b>Task done!</b>`)}<span>${step.goal}</span>${step.reward ? `<span><span class="heart">♥</span> +${step.reward}</span>` : ''}${next ? `<small>${tr('Nächste Aufgabe', 'Next task')}: ${next.goal}</small>` : ''}`;
       box.classList.remove('show');
       void box.offsetWidth; // Animation neu starten
       box.classList.add('show');
-    });
+    }, 3000);
   }
 
   // aktive Aufgabe aus Mavis Geschichte unter dem Zähler; antippen öffnet das Tierbuch dort. Der Pfeil rechts klappt sie
@@ -9060,6 +9061,7 @@ export default class GardenScene extends Phaser.Scene {
     // die im selben Kescherschwung mit erwischt wurden) – so fängt man wirklich nur eins
     // (Tiere aus der Falle sind 'trapped' und dürfen natürlich mit)
     if (animal.state === 'following' || animal.state === 'penned' || !this.animals.includes(animal)) return;
+    markBusy(3900); // die Fangmeldung oben steht so lange: Erfolgstafel und Mavis Blase kommen danach (inTurn in speech.js)
     if (this.tooCold()) return; // Eiswelt bei Nacht: mit klammen Fingern fängt man nichts
     animal.origin ??= biomeOf(); // Expedition: Herkunft ist die Welt (Savanne), nicht die Map
     // der erste Flamingo: im Tierpark entsteht das Flamingo-Gehege
