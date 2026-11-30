@@ -34,6 +34,16 @@ export function fromAtlas(key, url, type, cfg) {
 
 const sheetKey = (i) => `atlas_sheet_${i}`;
 
+// Auspacken in Stücken: nach höchstens SLICE_MS kurz abgeben, damit Ladeanzeige und Spiel weiterlaufen (am Handy dauert
+// ein ganzes Blatt sonst Hunderte Millisekunden am Stück)
+const SLICE_MS = 8;
+let sliceStart = 0;
+async function yieldIfLong() {
+  if (performance.now() - sliceStart < SLICE_MS) return;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  sliceStart = performance.now();
+}
+
 // die Blätter in die Warteschlange des Laders, die für die gemerkten Bilder nötig sind
 export function queueAtlasSheets(load) {
   if (!manifest) return;
@@ -51,6 +61,7 @@ export async function unpackAtlas(scene) {
     if (!bySheet.has(p.f[0])) bySheet.set(p.f[0], []);
     bySheet.get(p.f[0]).push(p);
   }
+  sliceStart = performance.now();
   for (const [i, list] of bySheet) {
     const key = sheetKey(i);
     const data = scene.cache.binary.get(key);
@@ -67,6 +78,7 @@ export async function unpackAtlas(scene) {
       continue;
     }
     for (const p of list) {
+      await yieldIfLong();
       if (scene.textures.exists(p.key)) continue;
       const [, x, y, w, h] = p.f;
       const canvas = document.createElement('canvas');

@@ -10004,7 +10004,7 @@ export default class GardenScene extends Phaser.Scene {
     this.cameras.main.fadeOut(250);
     this.cameras.main.once('camerafadeoutcomplete', () => {
       setLoadingBackground(exit.to);
-      // andere Gebiete brauchen Pakete, die nach dem Start im Hintergrund laden (siehe BootScene): darauf warten
+      // andere Gebiete brauchen Pakete, die erst jetzt laden (siehe BootScene): darauf warten
       const groups = levelGroups(exit.to);
       const wait = !groupsLoaded(groups);
       showLoading(tr(`${LEVELS[exit.to].name} wird geladen …`, `Loading ${LEVELS[exit.to].name} …`), wait ? 0 : null);

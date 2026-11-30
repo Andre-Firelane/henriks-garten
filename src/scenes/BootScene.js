@@ -19,9 +19,10 @@ const USE_WEBP = PORTAL || matchMedia('(pointer: coarse)').matches; // (im Crazy
 const webpUrl = (url) => (USE_WEBP && /^assets\/(hd2?\/)?[^/]+\.png$/.test(url) ? url.replace(/^assets\//, 'assets/webp/').replace(/\.png$/, '.webp') : url);
 
 // Laden in Paketen, damit das Spiel vor allem am Handy schnell losgeht: erst nur, was Tierpark und Wiese brauchen
-// (FIRST_*), dazu die Pakete des Startgebiets; danach lädt im Hintergrund Welt für Welt der Rest (GROUP_ORDER). Fährt man
-// in ein Gebiet, dessen Pakete noch fehlen, rücken sie nach vorn und das Spiel wartet mit der Ladeanzeige nur auf sie
-// (levelGroups, whenGroupsLoaded). Events mit Tieren aus einem Paket warten ebenso (EVENT_GROUPS).
+// (FIRST_*), dazu die Pakete des Startgebiets. Alles Weitere lädt erst, wenn es gebraucht wird: fährt man in ein Gebiet,
+// dessen Pakete noch fehlen, wartet das Spiel mit der Ladeanzeige auf sie (levelGroups, whenGroupsLoaded). Events mit
+// Tieren aus einem Paket warten ebenso (EVENT_GROUPS). Früher lud der Rest gleich nach dem Start im Hintergrund: das
+// Auspacken der Atlanten (über 700 MB Pixel) ließ das Handy minutenlang ruckeln, und die Pakete sind inzwischen klein.
 // Bilder der Tiere in Tierpark und Wiese (von Reh, Fuchs, Eichhörnchen, Elch, Wildschwein, Igel und Biber nur das Grundbild, das
 // der Tierpark zeigt, z. B. auf den Gehegeschildern),
 // Spielfigur in Wiesen-Kleidung, Besucher, Auto
@@ -66,20 +67,19 @@ const GROUPS = {
     art: /^snow\d$|^snow_path$|^snowman$|^snow_pine$|_ice|^ice_|^tundra|^glacier/, // die verschneiten Felsen (snow_kopje ...) stehen in Bambuswald und Eiswelt: Paket misc
   },
 };
-// in dieser Reihenfolge laden die Pakete im Hintergrund (etwa der Weg durchs Spiel)
+// alle Pakete (etwa der Weg durchs Spiel)
 const GROUP_ORDER = ['farm', 'misc', 'forest', 'wolves', 'savanna', 'asia', 'jungle', 'reef', 'ice', 'house'];
 // Pakete je Gebiet (dazu kommen die der Tiere, die dort stehen oder einem folgen, siehe levelGroups)
 const LEVEL_GROUPS = { park: ['farm'], meadow: ['farm'], forest: ['forest', 'wolves'], savanna: ['savanna'], asia: ['asia'], jungle: ['jungle'], aquarium: ['reef'], house: ['farm', 'house'], reef: ['reef'], ice: ['ice', 'wolves'], park2: ['savanna', 'reef'], park3: ['asia', 'jungle', 'reef'], park4: ['farm', 'ice', 'wolves'], polarunder: ['ice'] }; // (reef: Wände des Piranha-Beckens in der Tropenhalle; wolves in park4: der Polarwolf hat das Bild des Wolfs)
 // Events mit Bildern aus einem Paket (Flamingos fliegen auch über Wiese und Wald; Reittier auf der Wiese)
 export const EVENT_GROUPS = { flamingo: ['savanna'], ride: ['misc'] };
 const SPECIES_GROUP = Object.fromEntries(Object.entries(GROUPS).flatMap(([group, { species = [] }]) => species.map((s) => [s, group])));
-const REST_DELAY = 2000; // so lange nach dem Spielstart, bis der Hintergrund lädt (erst einmal das Bild aufbauen)
 
 const loaded = new Set(); // fertig geladene Pakete
 let queue = []; // Pakete, die noch laden, in dieser Reihenfolge
 let current = null; // Paket, das gerade lädt
 let currentProgress = 0;
-let startBackground = null; // startet den Hintergrund sofort (falls jemand wartet, bevor er von selbst losgeht)
+let boot = null; // die Boot-Szene, sobald das Spiel läuft (sie lädt die Pakete nach)
 const waiting = []; // { groups, resolve, onProgress }
 
 export const groupsLoaded = (groups) => groups.every((g) => loaded.has(g));
@@ -88,6 +88,7 @@ export const loadedGroupNames = () => [...loaded].join(','); // (für die Diagno
 // Pakete, die ein Gebiet braucht: seine eigenen und die der Tiere, die dort stehen bzw. einem folgen (Gehege im Tierpark)
 export function levelGroups(level) {
   const groups = new Set(LEVEL_GROUPS[level] ?? LEVEL_GROUPS[LEVELS[level]?.expedition] ?? GROUP_ORDER); // Expedition: wie ihre Welt
+  groups.add('misc'); // (Tierpfleger, seltener Widder und Reiher der Wiese, die meisten Töne: fast überall gebraucht)
   for (const a of [...(game.levels[level]?.animals ?? []), ...game.followers]) {
     const group = SPECIES_GROUP[a.species];
     if (group) groups.add(group);
@@ -121,12 +122,13 @@ function notify() {
   }
 }
 
-// wartet, bis diese Pakete geladen sind (sie rücken dafür nach vorn); onProgress(0..1) solange
+// lädt diese Pakete (soweit sie fehlen) und wartet, bis sie da sind; onProgress(0..1) solange
 export function whenGroupsLoaded(groups, onProgress = () => {}) {
   if (groupsLoaded(groups)) return Promise.resolve();
-  queue = [...queue.filter((g) => groups.includes(g)), ...queue.filter((g) => !groups.includes(g))];
+  const open = groups.filter((g) => !loaded.has(g) && g !== current && !queue.includes(g));
+  queue = [...queue.filter((g) => groups.includes(g)), ...open, ...queue.filter((g) => !groups.includes(g))];
   onProgress(progressOf(groups));
-  startBackground?.();
+  boot?.loadNext();
   return new Promise((resolve) => waiting.push({ groups, resolve, onProgress }));
 }
 
@@ -806,18 +808,14 @@ export default class BootScene extends Phaser.Scene {
         // das erste Gebiet aufzubauen dauert einen Moment: solange die Ladeanzeige
         showLoading(tr('Das Spiel startet …', 'Starting the game …'));
         afterPaint(() => {
-          // die Boot-Szene läuft weiter (ohne Bild), damit sie den Rest im Hintergrund laden kann
+          // die Boot-Szene läuft weiter (ohne Bild), damit sie später Pakete nachladen kann
           this.scene.launch('Garden', data);
           diagMark('garden-launch');
           loadingStop(); // (CrazyGames: fertig geladen, es wird gespielt)
           gameplayStart();
           startGroups.forEach((g) => loaded.add(g));
-          queue = GROUP_ORDER.filter((g) => !loaded.has(g));
-          const timer = this.time.delayedCall(REST_DELAY, () => this.loadNext());
-          startBackground = () => {
-            timer.remove();
-            this.loadNext();
-          };
+          boot = this;
+          this.loadNext(); // (falls schon jemand auf ein Paket wartet)
         });
       });
       this.queueAssets((key, sound) => isFirstAsset(key, sound) || startGroups.includes(groupOf(key, sound)));
@@ -833,9 +831,8 @@ export default class BootScene extends Phaser.Scene {
     }
   }
 
-  // nächstes Paket im Hintergrund laden, danach das übernächste usw.
+  // nächstes angefordertes Paket laden, danach das übernächste usw.
   loadNext() {
-    startBackground = null;
     if (current || !queue.length) return;
     current = queue.shift();
     diagMark('group-start', { group: current });

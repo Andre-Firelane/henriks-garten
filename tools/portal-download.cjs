@@ -51,8 +51,8 @@ const SIZES = { PC: [1400, 800, false], Tablet: [1280, 800, true], Handy: [844, 
       await page.addInitScript(() => localStorage.setItem('my-little-zoo-tour', '1')); // Vorschau überspringen
       await page.goto(`${url}?test`);
       await (await page.waitForSelector('[data-act=new]', { timeout: 60000 })).click();
-      // (gameplayStart kommt direkt beim Start des Spiels, die Herzanzeige gleich danach; das Nachladen im Hintergrund
-      // beginnt erst 2 s später, siehe REST_DELAY in src/scenes/BootScene.js)
+      // (gameplayStart kommt direkt beim Start des Spiels, die Herzanzeige gleich danach; weitere Pakete laden erst beim
+      // Betreten anderer Welten, siehe whenGroupsLoaded in src/scenes/BootScene.js)
       await page.waitForFunction(() => document.querySelector('#hud .hearts'), null, { timeout: 180000 });
       counting = false;
       console.log(`${name}: bis zum ersten gameplayStart ${files} Dateien, ${(bytes / 1e6).toFixed(1)} MB (unkomprimiert übertragen)`);
