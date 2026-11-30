@@ -43,7 +43,7 @@ export function openStartScreen(onStart) {
   const s = readSave();
   panel.innerHTML = `<div class="start-box">
       <img class="start-logo" src="assets/logo.webp" alt="My Little Zoo">
-      <button class="start-btn" data-act="continue"${s ? '' : ' disabled'}>${tr('Weiterspielen', 'Continue')}<small>${s ? savedText(s) : tr('noch kein Spielstand', 'no saved game yet')}</small></button>
+      <button class="start-btn primary" data-act="continue"${s ? '' : ' disabled'}>${tr('Weiterspielen', 'Continue')}<small>${s ? savedText(s) : tr('noch kein Spielstand', 'no saved game yet')}</small></button>
       <button class="start-btn" data-act="new">${tr('Neues Spiel', 'New game')}</button>
       <div class="start-ask">
         <p>${tr('Wirklich neu anfangen? Der alte Spielstand wird gelöscht.', 'Really start over? Your saved game will be deleted.')}</p>

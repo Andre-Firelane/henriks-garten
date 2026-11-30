@@ -1,8 +1,8 @@
 // Sprache des Spiels: Deutsch oder Englisch. Beim ersten Start nach der Browsersprache (Deutsch nur, wenn der Browser
 // auf Deutsch steht, sonst Englisch) – außer die Adresse gibt eine vor (?lang=en, z. B. die Seite auf itch.io) –, danach
-// so, wie man es auf dem Startbildschirm gewählt hat. Im CrazyGames-Portal ist der Start immer Englisch.
+// so, wie man es auf dem Startbildschirm gewählt hat. Im CrazyGames-Portal genauso (Empfehlung von CrazyGames: die
+// Sprache des Spielers übernehmen; das SDK meldet dieselbe Browsersprache, ist aber erst nach dem Start da).
 // Umschalten lädt die Seite neu: viele Texte stehen in Konstanten, die beim Laden einmal gebaut werden.
-import { PORTAL } from './portal.js';
 
 const KEY = 'my-little-zoo-lang';
 
@@ -13,7 +13,6 @@ function detect() {
   } catch {}
   const param = new URLSearchParams(location.search).get('lang');
   if (param === 'de' || param === 'en') return param;
-  if (PORTAL) return 'en'; // CrazyGames: immer erst Englisch (Deutsch nur, wenn man es auf dem Startbildschirm wählt)
   const browser = (navigator.languages?.[0] ?? navigator.language ?? '').toLowerCase();
   return browser.startsWith('de') ? 'de' : 'en';
 }

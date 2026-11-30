@@ -1328,7 +1328,9 @@ LEVELS.park = parkSection('park', {
     // (Haupthaus: nur noch Fassade, das Innere ist ein eigenes Level, siehe LEVELS.house; innen gesperrt: V in PARK_ROWS)
     ...[28, 29, 30].map((ty) => [34, ty, 'VV']), // Stall (stableBox) rechts hinter dem Haupthaus: gesperrt
     [51, 30, 'F'], // Futterautomat im Streichelzoo neben dem Katzenhaus
-    [39, 49, 'F'], // ... und unten am Weg zwischen Flamingos und Reiher-Voliere (nicht neben dem Auto)
+    [39, 56, 'F'], // ... und weiter unten am Weg zum Bambuswald (nicht zu nah am Automaten an der Kreuzung)
+    [38, 42, '#'], // großer Wegweiser: nicht am Zaun, sondern auf dem Pflaster der Kreuzung (die Bretter ragten in den Zaun)
+    [36, 41, 'W'],
   ],
   name: tr('Tierpark', 'Zoo'),
   part: { name: tr('Zentrum', 'Center'), icon: 'hero' }, // Feld im Tierpark-Schild der Weltkarte
@@ -1365,7 +1367,7 @@ LEVELS.park = parkSection('park', {
   // wheelSlot: { id: 'wheel', tx: 29, ty: 25, clear: { tx0: 25, tx1: 34, ty0: 24, ty1: 29 } },
   houseDoor: { tx: 29.5, ty: 36 }, // Tür des Haupthauses (Mavis Pfeil, wenn es drinnen weitergeht)
   // Futterautomaten: von jedem Gehege höchstens etwa 20 Kacheln Fußweg (Andre, 27.11.2026)
-  feeders: [{ tx: 40, ty: 43, world: 'meadow' }, { tx: 15, ty: 40, world: 'forest' }, { tx: 51, ty: 30, world: 'meadow' }, { tx: 39, ty: 49, world: 'meadow' }],
+  feeders: [{ tx: 40, ty: 43, world: 'meadow' }, { tx: 15, ty: 40, world: 'forest' }, { tx: 51, ty: 30, world: 'meadow' }, { tx: 39, ty: 56, world: 'meadow' }],
   // Themenbereiche: am großen Wegweiser in der Mitte zeigen die Bretter dorthin
   signScale: 1.25,
   sections: [

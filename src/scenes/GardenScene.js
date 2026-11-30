@@ -231,7 +231,7 @@ import { activeId, activeStep, countStoryCatch, isUnlocked, skipStory, storyAt }
 import { RARE_WISH_CHANCE, THANK_DIST, canWish, canWishSkin, ensureWishes, openWishes, wishHearts, wishIcon, wishKey, wishName } from '../world/wishes.js';
 import Mavi from '../npc/Mavi.js';
 import Nuggets, { cardTip, markGuide } from '../npc/Nuggets.js';
-import { isSpeaking, speechNext } from '../ui/speech.js';
+import { isSpeaking, sayToast, speechNext } from '../ui/speech.js';
 
 const MAP_REROLLS = 3; // Expedition: so oft darf man die Karten für die nächste Map neu würfeln
 
@@ -460,7 +460,7 @@ const CONTROLS = `<h3>${tr('Steuerung', 'Controls')}</h3>
       ['<kbd>E</kbd> / <kbd>Enter</kbd>', tr('Werkzeug benutzen, Regal, Auto oder Gehegeschild benutzen', 'use your tool, the shelf, car or enclosure sign')],
       ['<kbd>I</kbd>', tr('Tierbuch', 'Animal Book')],
       ['<kbd>Q</kbd>', tr('Werkzeug wechseln (beim Reiten)', 'switch tool (while riding)')],
-      ['<kbd>Esc</kbd>', tr('Menü', 'menu')],
+      [PORTAL ? '<kbd>P</kbd>' : '<kbd>Esc</kbd>', tr('Menü', 'menu')],
       [tr('Linksklick', 'Left click'), tr('wie <kbd>E</kbd>: Werkzeug benutzen; Regal, Auto oder Schild anklicken, wenn du direkt daneben stehst', 'like <kbd>E</kbd>: use your tool; click the shelf, car or a sign when you stand right next to it')],
     ])}</div>
     <div class="ctl-box"><b>📱 ${tr('Tablet und Handy', 'Tablet and phone')}</b>${controlRows([
@@ -739,6 +739,15 @@ const MEADOW_SCRIPT = {
   frog: [{ tx: 4, ty: 12 }, { tx: 16, ty: 15 }, { tx: 33, ty: 27 }], // die zwei Seen oben, der dritte am See rechts unten
   butterfly: [{ tx: 16, ty: 13 }, { tx: 12, ty: 14 }, { tx: 18, ty: 11 }, { tx: 23, ty: 6 }],
 };
+// Wiesen-Aufgabe: Mavi erklärt jede Fangart erst, wenn man dem Tier zum ersten Mal nahe kommt (kleine Blase am Rand,
+// einmal je Hinweis, gemerkt in story.flags.meadowHints). when(animal, scene): erst dann (z. B. Katze im Busch)
+const MEADOW_HINTS = [
+  { id: 'cat', species: 'cat', when: (a) => !!a.hide, text: tr('Da raschelt’s – eine Katze im Busch! Lauf hin, irgendwann bleibt sie sitzen.', 'Something’s rustling – a cat in the bush! Go after it, it’ll stay put eventually.') },
+  { id: 'frog', species: 'frog', text: tr('Ein Frosch! Er hüpft übers Wasser – am Ufer kannst du ihn fangen.', 'A frog! It hops across the water – catch it on the shore.') },
+  { id: 'net', species: 'butterfly', when: (a, s) => s.toolId !== 'net', text: tr('Ein Schmetterling! Dafür brauchst du den Kescher – er liegt im Regal in der Hütte.', 'A butterfly! You need the net for it – it’s on the shelf in the hut.') },
+  { id: 'butterfly', species: 'butterfly', when: (a, s) => s.toolId === 'net', text: tr('Geh ein Stück weg – dann landet er auf einer Blume. Dann anschleichen und keschern!', 'Step back a little – it’ll land on a flower. Then sneak up and net it!') },
+];
+const MEADOW_HINT_DIST = 260; // so nah (Kachel-Proportionen, y doppelt) muss das Tier sein
 const TUT_SHEEP = 2; // bei Mavis Schaf-Aufgabe grasen auf der Wiese immer so viele Schafe ...
 const TUT_SHEEP_R = 360; // ... so nah am Auto ...
 // große Bilder in der Oberfläche (Möbel, Bett, Hochstand): im Portal immer die Handy-Fassung (dort gibt es nur hd2/)
@@ -1886,6 +1895,8 @@ export default class GardenScene extends Phaser.Scene {
 
     // ESC (oder der Menü-Knopf oben rechts) öffnet das Menü: speichern, zurück zum Startbildschirm
     this.input.keyboard.on('keydown-ESC', (e) => e?.timeStamp !== this.decor?.escAt && this.openGameMenu()); // (Esc im Setzen-Modus beendet nur ihn)
+    // im Portal zusätzlich P (Esc beendet dort auch das Vollbild des Portals)
+    if (PORTAL) this.input.keyboard.on('keydown-P', () => this.openGameMenu());
     saveHandlers.snapshot = () => this.saveGame();
     // Werkzeug einsetzen (wenn man eins hat): E, Enter oder der Aktionsknopf auf dem Tablet
     const useTool = (event) => {
@@ -3052,7 +3063,30 @@ export default class GardenScene extends Phaser.Scene {
     return n;
   }
 
+  // Wiesen-Aufgabe: Hinweise zu den Tieren, sobald man einem zum ersten Mal nahe kommt (MEADOW_HINTS)
+  updateMeadowHints(dt) {
+    this.meadowHintTimer = (this.meadowHintTimer ?? 0) - dt;
+    if (this.meadowHintTimer > 0) return;
+    this.meadowHintTimer = 0.4;
+    if (LEVEL_ID !== 'meadow' || activeId() !== 'meadow' || !game.story.heard || isSpeaking()) return;
+    const shown = ((game.story.flags ??= {}).meadowHints ??= []);
+    if (this.meadowHintAt && this.time.now - this.meadowHintAt < 6000) return; // nicht zwei Hinweise direkt hintereinander
+    const view = this.cameras.main.worldView;
+    const p = this.player;
+    for (const h of MEADOW_HINTS) {
+      if (shown.includes(h.id)) continue;
+      const a = this.animals.find((x) => x.species === h.species && x.state === 'wild' && view.contains(x.x, x.y) && Math.hypot(x.x - p.x, (x.y - p.y) * 2) < MEADOW_HINT_DIST && (!h.when || h.when(x, this)));
+      if (!a) continue;
+      shown.push(h.id);
+      if (!game.tipsSeen.includes(h.species)) game.tipsSeen.push(h.species); // (der Fang-Tipp nach zweimal Fliehen ist dann nicht mehr nötig)
+      this.meadowHintAt = this.time.now;
+      sayToast(h.text);
+      return;
+    }
+  }
+
   updateSpawner(dt) {
+    this.updateMeadowHints(dt);
     const p = this.player;
     // erster Besuch der Wiese: nur die festgelegten Tiere (siehe ensureMeadowScript)
     if (this.meadowScript()) {
@@ -6079,7 +6113,7 @@ export default class GardenScene extends Phaser.Scene {
       const cold = game.cold ?? 0;
       // Balken: voll und orange, wenn er warm ist, kürzer und hellblau, je kälter es wird
       const k = 1 - cold;
-      const bar = `<span style="display:inline-block;width:5em;height:0.6em;border-radius:0.3em;background:rgba(255,255,255,0.3);vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(k * 100)}%;background:${k > 0.25 ? '#ffb347' : '#a8dcff'}"></span></span>`;
+      const bar = `<span style="display:inline-block;width:5em;height:0.6em;border-radius:0.3em;background:rgba(60,40,20,0.15);vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(k * 100)}%;background:${k > 0.25 ? '#ffb347' : '#a8dcff'}"></span></span>`;
       lines.splice(1, 0, cold >= 1
         ? tr('🥶 Zu kalt zum Fangen – wärm dich in der Station auf!', '🥶 Too cold to catch animals – warm up at the station!')
         : `🌡️ ${tr('Wärme', 'Warmth')} ${bar}`);
@@ -7431,7 +7465,7 @@ export default class GardenScene extends Phaser.Scene {
     const name = info.name.charAt(0).toUpperCase() + info.name.slice(1);
     const icon = animalIcon(hasAnimalIcon(animal.skin) ? animal.skin : animal.species, 5);
     const why = tr('Seltene Tiere locken besonders viele Besucher an.', 'Rare animals attract lots of visitors.');
-    box.innerHTML = `<b>✨ ${name}!</b><span>${icon}</span><span style="padding:2px 12px;border-radius:10px;font-weight:bold;font-size:14px;color:#fff;background:${look.color}">${look.name}</span><small>${why}</small>`;
+    box.innerHTML = `<b>✨ ${name}!</b><span>${icon}</span><span style="padding:2px 12px;border-radius:6px;font-weight:bold;font-size:14px;color:#fff;background:${look.color}">${look.name}</span><small>${why}</small>`;
     box.style.borderColor = look.color;
     box.style.boxShadow = `0 6px 0 ${look.dark}, 0 0 34px ${look.glow}`;
     clearTimeout(box.rarityReset);

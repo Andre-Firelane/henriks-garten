@@ -58,6 +58,14 @@ function startGame() {
   watchGpuTextures(game); // Bilder erst beim Malen auf die Grafikkarte (sonst friert das Tablet ein)
   setupDiag(game, { level: () => LEVEL_ID ?? null, groups: loadedGroupNames, coatJobs }); // nur mit ?diag: Messwerte an den Server (diag.js)
   window.addEventListener('resize', () => game.scale.resize(...size()));
+  // iPhone/iPad: nach dem Wechsel in eine andere App bleibt der Ton stumm (AudioContext „interrupted“), bis man ihn bei
+  // einer Berührung wieder anwirft
+  const wakeAudio = () => {
+    const ctx = game.sound?.context;
+    if (ctx && ctx.state !== 'running') ctx.resume?.().catch(() => {});
+  };
+  for (const ev of ['touchend', 'pointerdown', 'keydown']) window.addEventListener(ev, wakeAudio, { passive: true });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wakeAudio());
   if (params.has('fps')) {
     const box = Object.assign(document.createElement('div'), { style: 'position:fixed;left:4px;bottom:4px;z-index:99;max-width:60vw;font:bold 14px monospace;color:#fff;background:#000a;padding:2px 6px;pointer-events:none' });
     document.body.append(box);

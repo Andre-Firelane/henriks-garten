@@ -97,15 +97,15 @@ function render() {
   panel.innerHTML = `<div class="chest-box menu-box">${CLOSE_BUTTON}
       <img class="menu-logo" src="assets/logo.webp" alt="My Little Zoo">
       <h2>${tr('Menü', 'Menu')}</h2>
-      <button class="start-btn" data-act="resume">${tr('Weiterspielen', 'Resume')}</button>
+      <button class="start-btn primary" data-act="resume">${tr('Weiterspielen', 'Resume')}</button>
       <button class="start-btn" data-act="controls">${tr('Steuerung', 'Controls')}</button>
       <button class="start-btn" data-act="save"${save.testMode ? ' disabled' : ''}>${tr('Speichern', 'Save')}</button>
       <button class="start-btn" data-act="title">${tr('Zum Startbildschirm', 'Title screen')}</button>
-      <button class="start-btn small mail-btn${hasNewReply() ? ' new' : ''}" data-act="mail">${tr('Nachricht an den Entwickler', 'Message the developer')}${hasNewReply() ? `<small>${tr('Neue Antwort!', 'New reply!')}</small>` : ''}</button>
+      <button class="start-btn mail-btn${hasNewReply() ? ' new' : ''}" data-act="mail">${tr('Nachricht an den Entwickler', 'Message the developer')}${hasNewReply() ? `<small>${tr('Neue Antwort!', 'New reply!')}</small>` : ''}</button>
       ${!state.onSkip ? '' : state.asking
         ? `<p class="menu-ask">${tr('Tutorial wirklich überspringen? Alle Welten sind dann offen, Mavis Aufgaben fallen weg.', 'Really skip the tutorial? All worlds will be open and Mavi’s tasks are gone.')}</p>
       <div class="menu-ask-btns"><button class="start-btn small danger" data-act="skip-yes">${tr('Ja, überspringen', 'Yes, skip')}</button><button class="start-btn small" data-act="skip-no">${tr('Nein', 'No')}</button></div>`
-        : `<button class="start-btn small" data-act="skip">${tr('Tutorial überspringen', 'Skip tutorial')}</button>`}
+        : `<button class="start-btn" data-act="skip">${tr('Tutorial überspringen', 'Skip tutorial')}</button>`}
       <p class="menu-saved">${savedLine()}</p>
     </div>`;
 }

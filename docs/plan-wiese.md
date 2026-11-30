@@ -71,6 +71,14 @@ Vorerst genau so wie die Schafe (Nachzügler).
   Seltenheit, Rahmen in deren Farbe mit Leuchten, verschwindet nach etwa 3 s. Aufgepeppt: etwas mehr Glanz, dazu
   Glitzern am Tier in der Spielwelt. Gebaut: showFirstRare in GardenScene.
 
+## Mavis Wiesen-Aufgabe: Erklärung erst am Tier (gebaut 30.11.)
+- Statt drei Sprechblasen am Stück sagt Mavi nur noch: „Fang zwei Katzen, zwei Frösche und zwei Schmetterlinge! Wie das
+  geht, sag ich dir unterwegs.“ (steps.js, meadow).
+- Kommt man einem Tier zum ersten Mal nahe (im Bild, unter MEADOW_HINT_DIST), kommt ihre kleine Blase am Rand
+  (MEADOW_HINTS in GardenScene, einmal je Hinweis, story.flags.meadowHints, mindestens 6 s Abstand): Katze im Busch
+  (raschelt), Frosch (am Ufer fangen), Schmetterling ohne Kescher (Regal in der Hütte), mit Kescher (Abstand halten,
+  dann landet er). Der Fang-Tipp nach zweimal Fliehen entfällt dann für diese Arten.
+
 ## Weltenmenü statt Weltkarte (entschieden, gebaut 30.11.)
 - Gebaut: src/ui/travelMap.js (gleiche Schnittstelle wie die alte Karte), Daten in openCarMap (GardenScene), Aussehen in
   index.html (.travel-box.worlds). Bilder: public/assets/worlds/<welt>.webp, im Spiel aufgenommen (rund ums Auto,

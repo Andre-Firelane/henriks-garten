@@ -20,6 +20,9 @@ export async function initPortal() {
   try {
     await S.init();
     if (S.environment !== 'disabled') sdk = S;
+    // Handy oder Tablet laut CrazyGames: Touch-Steuerung gleich an (sonst erst bei der ersten Berührung, siehe touch.js)
+    const device = S.user?.systemInfo?.device?.type;
+    if (device === 'mobile' || device === 'tablet') document.body.classList.add('touch');
     migrateLocalSave('henrik-spiel-save'); // (Schlüssel wie KEY in save.js)
   } catch {
     sdk = null;

@@ -132,7 +132,7 @@ export default class RodTool {
       if (!box) return;
       // Seltenheit: Rahmenfarbe und ein Schild (nur für diese Meldung, danach wieder die normale Tafel)
       const look = RARITY_LOOK[rarity];
-      box.innerHTML = `<b>${size}${name}!</b><span>${fishImageHtml(scene, skin)}</span><span style="padding:2px 12px;border-radius:10px;font-weight:bold;font-size:14px;color:#fff;background:${look.color}">${look.name}</span>`;
+      box.innerHTML = `<b>${size}${name}!</b><span>${fishImageHtml(scene, skin)}</span><span style="padding:2px 12px;border-radius:6px;font-weight:bold;font-size:14px;color:#fff;background:${look.color}">${look.name}</span>`;
       box.style.borderColor = look.color;
       box.style.boxShadow = `0 6px 0 ${look.dark}, 0 0 ${rarity === 'epic' ? 34 : 24}px ${look.glow}`;
       clearTimeout(box.rarityReset);
