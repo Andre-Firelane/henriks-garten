@@ -194,6 +194,7 @@ import { blockedAt } from '../world/collision.js';
 import Pickup from '../world/Pickup.js';
 import { roundedTexture } from '../world/roundedTiles.js';
 import { HD, HD_DIR, hdScale, uiImg } from '../world/hd.js';
+import { freeGpu } from '../gpuTextures.js';
 import { addMapSurround } from '../world/mapEdge.js';
 import Net from '../tools/Net.js';
 import Lasso from '../tools/Lasso.js';
@@ -1525,7 +1526,8 @@ export default class GardenScene extends Phaser.Scene {
       const k = car.scale ?? 1; // alle Autos etwa gleich groß (siehe car.scale in levels.js)
       // das Boot (float) schwimmt oben auf dem Wasser: über der blauen Tönung und den Lichtstrahlen der Unterwasserwelt
       const img = this.add.sprite(x, y + 4 - (car.float ?? 0), car.texture, car.frame).setOrigin(0.5, 136 / 140).setScale(0.5 * k).setDepth(car.float ? SEA_TINT_DEPTH + 2 : y);
-      if (car.texture.startsWith('car_')) this.add.image(img.x, img.y, this.carShadow(car.texture, car.frame)).setOrigin(0.5, 136 / (140 + SHADOW_PAD)).setScale(0.5 * k).setDepth(y - 1).setAlpha(0.43);
+      const shadow = car.texture.startsWith('car_') ? this.carShadow(car.texture, car.frame) : null;
+      if (shadow) this.add.image(img.x, img.y, shadow).setOrigin(0.5, 136 / (140 + SHADOW_PAD)).setScale(0.5 * k).setDepth(y - 1).setAlpha(0.43);
       img.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.nearCar && this.openCarMap());
       const label = this.add
         .text(x, y - 76 * k, LEVEL.camp ? tr('Expedition beenden ▸', 'End expedition ▸') : tr('Schnellreise ▸', 'Fast travel ▸'), { fontFamily: 'Trebuchet MS, Arial', fontSize: '11px', fontStyle: 'bold', color: '#fff8e6', backgroundColor: '#3c2814cc', padding: { x: 5, y: 2 }, resolution: 4 })
@@ -2370,6 +2372,7 @@ export default class GardenScene extends Phaser.Scene {
     const sk = `${key}_${frame}_shadow`;
     if (this.textures.exists(sk)) return sk;
     const f = this.textures.getFrame(key, frame);
+    if (!f) return null; // (Bild fehlt: dann eben ohne Schatten statt eines Absturzes beim Laden)
     const w = f.cutWidth;
     const h = f.cutHeight;
     const hd = hdScale(this, key); // große Fassung (z. B. car_zoo): das Bild ist hd-mal so groß wie der Ausschnitt
@@ -3243,7 +3246,9 @@ export default class GardenScene extends Phaser.Scene {
     if (!this.meadowScript()) return;
     const S = MEADOW_SCRIPT;
     const wild = (species) => this.animals.filter((a) => a.species === species && a.state === 'wild');
-    const following = (species) => this.followers.filter((a) => a.species === species).length;
+    // beim Ankommen (create) gibt es this.followers noch nicht: dann die gespeicherten Begleiter
+    const followers = fadeIn ? this.followers : game.followers;
+    const following = (species) => followers.filter((a) => a.species === species).length;
     const place = (species, at, skin = null, herd = 0) => {
       const c = tileToWorld(at.tx, at.ty);
       const spot = this.freeSpotNear(c.x, c.y, 24) ?? this.freeSpotNear(c.x, c.y, 60);
@@ -3261,7 +3266,7 @@ export default class GardenScene extends Phaser.Scene {
     // Schafe: eine Herde mit einem Tier mehr, als noch fehlen; der Widder als zweites abgetrenntes (solange man noch keinen hat)
     const needSheep = SHEEP_QUEST - (game.catches.sheep ?? 0) - following('sheep');
     if (needSheep > 0 && !wild('sheep').some((a) => a.scriptHerd === 1)) {
-      const hasRare = (game.skinsCaught ?? []).some((s) => isRareSkin('sheep', s)) || this.followers.some((a) => a.species === 'sheep' && isRareSkin('sheep', a.skin));
+      const hasRare = (game.skinsCaught ?? []).some((s) => isRareSkin('sheep', s)) || followers.some((a) => a.species === 'sheep' && isRareSkin('sheep', a.skin));
       const n = Math.max(2, needSheep + 1);
       const skins = Array.from({ length: n }, (_, i) => (!hasRare && i === Math.min(1, needSheep - 1) ? S.rareSheep : null));
       const herd = skins.map((skin) => place('sheep', S.sheep, skin, 1)).filter(Boolean);
@@ -4634,13 +4639,29 @@ export default class GardenScene extends Phaser.Scene {
     const res = hd ? [2, 1.5, 1.25, 1.1].find((r) => areas(r) <= GROUND_HD_CHUNKS) ?? 1 : 1;
     const CHUNK = 1024 / res; // so viel Welt deckt eine Fläche ab (die Fläche selbst hat immer 1024 Pixel)
     const chunks = new Map();
+    // ist die Grafikkarte voll (schwache Rechner: „Framebuffer Unsupported“), erst alle Bilder von ihr herunternehmen und
+    // es noch einmal versuchen; klappt es dann immer noch nicht, liegen die Kacheln dieser Fläche einzeln (null)
+    const makeChunk = (i, j) => {
+      const rt = this.add.renderTexture(minX + i * CHUNK - PAD, minY + j * CHUNK - PAD, (CHUNK + 2 * PAD) * res, (CHUNK + 2 * PAD) * res);
+      rt.setOrigin(0).setScale(1 / res).setDepth(-100000 + (i + j) * 0.001);
+      // Pixel-Art: scharfe Kanten; gezeichnete Kacheln (hohe Auflösung): weich, sonst wirken sie treppig
+      rt.texture.setFilter(hd ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST);
+      return rt;
+    };
     const chunk = (i, j) => {
       const k = i + ',' + j;
       if (!chunks.has(k)) {
-        const rt = this.add.renderTexture(minX + i * CHUNK - PAD, minY + j * CHUNK - PAD, (CHUNK + 2 * PAD) * res, (CHUNK + 2 * PAD) * res);
-        rt.setOrigin(0).setScale(1 / res).setDepth(-100000 + (i + j) * 0.001);
-        // Pixel-Art: scharfe Kanten; gezeichnete Kacheln (hohe Auflösung): weich, sonst wirken sie treppig
-        rt.texture.setFilter(hd ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST);
+        let rt = null;
+        try {
+          rt = makeChunk(i, j);
+        } catch {
+          freeGpu(this.game.renderer);
+          try {
+            rt = makeChunk(i, j);
+          } catch {
+            rt = null;
+          }
+        }
         chunks.set(k, rt);
       }
       return chunks.get(k);
@@ -4655,11 +4676,18 @@ export default class GardenScene extends Phaser.Scene {
         // eine Kachel kann über den Rand einer Fläche (samt Überlappung) reichen: dann in alle betroffenen malen
         const i0 = Math.floor((x - TILE_W / 2 - PAD - minX) / CHUNK), i1 = Math.floor((x + TILE_W / 2 + PAD - minX) / CHUNK);
         const j0 = Math.floor((y - TILE_H / 2 - PAD - minY) / CHUNK), j1 = Math.floor((y + TILE_H / 2 + PAD - minY) / CHUNK);
+        let loose = false;
         for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
           const rt = chunk(i, j);
+          if (!rt) {
+            loose = true;
+            continue;
+          }
           if (!todo.has(rt)) todo.set(rt, []);
           todo.get(rt).push(item);
         }
+        // (keine Fläche zu haben: die Kachel als einzelnes Bild, langsamer, aber das Spiel läuft)
+        if (loose) this.add.image(x, y, item[2]).setDepth(-100000);
       }
       for (const [rt, batch] of todo) {
         rt.beginDraw();

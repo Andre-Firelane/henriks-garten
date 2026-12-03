@@ -16,7 +16,10 @@ const touch = matchMedia('(pointer: coarse)').matches;
 const params = new URLSearchParams(location.search);
 const vram = Number(params.get('vram'));
 const diagnose = params.has('fps');
-export const gpu = { bytes: 0, budget: (vram || (touch ? 256 : 1536)) * MB, uploads: 0, errors: 0, evicted: 0 };
+// schwache Rechner (Chromebooks, wenig Arbeitsspeicher; oft mit Grafik im Hauptspeicher): weniger auf der Grafikkarte
+// halten, sonst reicht der Platz für die Bodenflächen nicht mehr (Fehler „Framebuffer Unsupported“, siehe bakeGround)
+const weakPc = /CrOS/.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) <= 4;
+export const gpu = { bytes: 0, budget: (vram || (touch ? 256 : weakPc ? 384 : 1536)) * MB, uploads: 0, errors: 0, evicted: 0 };
 
 const uploaded = new Set();
 let now = 0;
@@ -116,6 +119,22 @@ function evict(renderer) {
     gpu.evicted++;
   }
   // die Pipelines merken sich, was gebunden ist: sonst binden sie eine gelöschte Textur nicht neu
+  renderer.pipelines.pipelines.each((key, pipeline) => {
+    pipeline.activeTextures.length = 0;
+  });
+}
+
+// Notfall: die Grafikkarte ist voll (eine neue Zeichenfläche ließ sich nicht anlegen). Alle Bilder herunternehmen (sie kommen
+// beim nächsten Malen wieder hoch) und ab jetzt mit weniger auskommen
+export function freeGpu(renderer) {
+  if (renderer?.type !== Phaser.WEBGL) return;
+  gpu.budget = Math.min(gpu.budget, 256 * MB);
+  const gl = renderer.gl;
+  for (const w of [...uploaded]) {
+    if (!gl.isContextLost()) gl.deleteTexture(w._tex);
+    forget(w);
+    gpu.evicted++;
+  }
   renderer.pipelines.pipelines.each((key, pipeline) => {
     pipeline.activeTextures.length = 0;
   });

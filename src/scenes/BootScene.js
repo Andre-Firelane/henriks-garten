@@ -783,9 +783,10 @@ export default class BootScene extends Phaser.Scene {
     this.prepared = new Set(); // Bilder, die setupAssets schon vorbereitet hat
   }
 
-  // überarbeitete Bilder in hoher Auflösung (siehe world/hd.js); nicht bei einem Test-Bild und nicht ohne WebGL
+  // überarbeitete Bilder in hoher Auflösung (siehe world/hd.js); nicht bei einem Test-Bild. Auch ohne WebGL (Canvas):
+  // im CrazyGames-Portal gibt es nur noch die großen Bilder, shrinkTexture rechnet sie dort klein
   useHd(key) {
-    return HD.includes(key) && !TEST_ART[key] && this.game.renderer.type === Phaser.WEBGL;
+    return HD.includes(key) && !TEST_ART[key];
   }
 
   // Erst nur das Menü (Startbildschirm, ist HTML); die Bilder und Töne lädt das Spiel, sobald man dort etwas gewählt hat

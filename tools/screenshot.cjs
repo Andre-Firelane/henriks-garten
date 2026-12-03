@@ -14,6 +14,7 @@
 //   --out shot.png      Zieldatei (Standard: tools/shots/<level>-<size>.png, der Ordner ist in .gitignore)
 //   --port 5181         Test-Port; läuft dort kein Server, startet das Skript selbst einen (vite) und beendet ihn danach
 //   --keep-mavi         Mavis Sprechblasen nicht wegklicken
+//   --params canvas     weitere Adress-Parameter (z. B. canvas: Canvas-Renderer wie auf Rechnern ohne WebGL; mehrere mit &)
 //   --eval "js"         nach Mavi im Spiel ausführen (window.__game, window.__state), z. B. Möbel setzen und die Szene
 //                       neu starten; danach 3 s warten. console.log('[shot] …') erscheint in der Ausgabe
 //
@@ -38,7 +39,7 @@ function loadPlaywright() {
   process.exit(1);
 }
 
-const args = { level: 'park', size: 'pc', click: [], key: [], wait: 1200, port: 5181, out: null, keepMavi: false, eval: null };
+const args = { level: 'park', size: 'pc', click: [], key: [], wait: 1200, port: 5181, out: null, keepMavi: false, eval: null, params: '' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const k = argv[i].replace(/^--/, '');
@@ -68,7 +69,7 @@ const up = () => new Promise((res) => http.get(url, (r) => (r.resume(), res(true
     page.on('pageerror', (e) => console.log('Seitenfehler:', e.message));
     page.on('console', (m) => m.text().startsWith('[shot]') && console.log(m.text())); // Ausgaben aus --eval: console.log('[shot] …')
     await page.addInitScript(() => localStorage.setItem('my-little-zoo-tour', '1')); // Vorschau überspringen
-    await page.goto(`${url}?test&level=${args.level}${touch ? '&touch' : ''}`);
+    await page.goto(`${url}?test&level=${args.level}${touch ? '&touch' : ''}${args.params ? `&${args.params}` : ''}`);
     await (await page.waitForSelector('[data-act=test]', { timeout: 60000 })).click();
     await page.waitForFunction(() => document.querySelector('#hud .hearts'), null, { timeout: 120000 });
     // Mavis Sprechblasen (sie fängt erst kurz nach dem Start an): Taste drücken, bis 2,5 s lang keine mehr offen war

@@ -112,8 +112,23 @@ export function countTrophy(id) {
 // die Liste der Spielrunden zeigt, woran es lag
 export function sessionError(message) {
   if (!session || session.error) return;
-  session.error = String(message).slice(0, 300);
+  const info = deviceInfo ? ` [${deviceInfo}]` : '';
+  session.error = String(message).slice(0, 300 - info.length) + info;
   update(false);
+}
+
+// Grafik und Gerät, für die Fehlermeldung (z. B. „WebGL · ANGLE (Intel, HD Graphics 500) · 4 GB · CrOS“), damit die Liste
+// zeigt, auf welchen Rechnern es schiefgeht. Keine Kennung, nur die Art des Geräts
+let deviceInfo = '';
+export function setDeviceInfo(renderer) {
+  const gl = renderer?.gl;
+  let gpu = '';
+  try {
+    const dbg = gl?.getExtension('WEBGL_debug_renderer_info');
+    gpu = gl ? String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 60) : '';
+  } catch {}
+  const browser = navigator.userAgent.match(/(Firefox|Edg|OPR|Chrome|Version)\/(\d+)/)?.slice(1).join(' ').replace('Version', 'Safari') ?? '';
+  deviceInfo = [gl ? 'WebGL' : 'Canvas', gpu, navigator.deviceMemory ? `${navigator.deviceMemory} GB` : '', /CrOS/.test(navigator.userAgent) ? 'CrOS' : '', browser].filter(Boolean).join(' · ');
 }
 
 // neue Runde vom Startbildschirm aus; kind: 'continue', 'new' oder 'test'. Die Spieldauer läuft erst ab sessionLoaded

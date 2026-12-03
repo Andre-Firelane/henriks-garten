@@ -3,7 +3,7 @@ import BootScene from './scenes/BootScene.js';
 import GardenScene from './scenes/GardenScene.js';
 import { setupTouchControls } from './ui/touch.js';
 import { setupUpdateCheck } from './update.js';
-import { setupSessions } from './sessions.js';
+import { setDeviceInfo, setupSessions } from './sessions.js';
 import { setupMailbox } from './ui/mailbox.js';
 import { followMute, initPortal } from './portal.js';
 import { setupLoadingErrors } from './ui/loading.js';
@@ -37,7 +37,7 @@ const size = () => [Math.round(parent.clientWidth * DPR), Math.round(parent.clie
 // im CrazyGames-Portal erst das SDK starten (es lädt dabei auch den Spielstand, siehe portal.js), dann das Spiel
 function startGame() {
   const game = new Phaser.Game({
-    type: Phaser.AUTO,
+    type: params.has('canvas') ? Phaser.CANVAS : Phaser.AUTO, // (?canvas: wie ein Rechner ohne WebGL, zum Testen)
     parent,
     backgroundColor: '#4f8a2f',
     roundPixels: true,
@@ -55,6 +55,7 @@ function startGame() {
     window.__game = game;
     window.__state = gameState;
   }
+  game.events.once(Phaser.Core.Events.READY, () => setDeviceInfo(game.renderer)); // (für Fehlermeldungen: WebGL oder Canvas, Grafikchip)
   watchGpuTextures(game); // Bilder erst beim Malen auf die Grafikkarte (sonst friert das Tablet ein)
   setupDiag(game, { level: () => LEVEL_ID ?? null, groups: loadedGroupNames, coatJobs }); // nur mit ?diag: Messwerte an den Server (diag.js)
   window.addEventListener('resize', () => game.scale.resize(...size()));

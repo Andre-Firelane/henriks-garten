@@ -1,6 +1,7 @@
 // Bilder in höherer Auflösung (public/assets/hd/, aus tools/hd-sprites.py): sie werden so groß angezeigt wie die
 // alten Pixel-Sprites, behalten beim Heranzoomen aber ihre Details. Dazu bekommt jedes Bild seine alte Größe
 // (Breite, Höhe, Fußpunkt bleiben gleich), zeigt aber das ganze große Bild.
+import Phaser from 'phaser';
 import { IS_PHONE } from '../ui/touch.js';
 import { TOYS, toyKey } from './toys.js';
 import { FURNITURE_ART } from './furnitureArt.js';
@@ -101,8 +102,10 @@ export const HD_DIR = IS_PHONE ? 'hd2' : 'hd';
 export const hdFactor = (key) => (IS_PHONE ? Math.max(1, (SCALE[key] ?? HD_SCALE) / 2) : (SCALE[key] ?? HD_SCALE));
 
 // Bilder einer großen Textur auf die kleine Größe bringen; die Bildkoordinaten (UV) zeigen weiter auf das ganze Bild.
-// Das gilt nur für WebGL (der Canvas-Renderer, falls es kein WebGL gibt, würde nur einen Ausschnitt zeigen)
+// Das gilt nur für WebGL. Der Canvas-Renderer (Rechner ohne WebGL, z. B. abgeschaltete Grafikbeschleunigung) würde so nur
+// einen Ausschnitt zeigen: dort wird das Bild wirklich verkleinert (downscaleTexture)
 export function shrinkTexture(texture, f = HD_SCALE) {
+  if (texture.manager.game.renderer.type !== Phaser.WEBGL) return downscaleTexture(texture, f);
   for (const frame of Object.values(texture.frames)) {
     const { u0, v0, u1, v1 } = frame;
     frame.setSize(frame.cutWidth / f, frame.cutHeight / f, frame.cutX / f, frame.cutY / f);
@@ -119,6 +122,24 @@ export function shrinkTexture(texture, f = HD_SCALE) {
     };
   }
   texture.customData.hd = f;
+}
+
+// Canvas-Renderer: das Bild selbst auf die kleine Größe rechnen, die Ausschnitte (Frames) mit. Danach ist es ein ganz
+// normales kleines Bild (customData.hd bleibt leer, hdScale also 1)
+function downscaleTexture(texture, f) {
+  for (const src of texture.source) {
+    if (src.isRenderTexture || !src.image) continue;
+    const w = Math.max(1, Math.round(src.width / f));
+    const h = Math.max(1, Math.round(src.height / f));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src.image, 0, 0, w, h);
+    Object.assign(src, { source: canvas, image: canvas, width: w, height: h, isCanvas: true });
+  }
+  for (const frame of Object.values(texture.frames)) frame.setSize(frame.cutWidth / f, frame.cutHeight / f, frame.cutX / f, frame.cutY / f);
 }
 
 export const hdScale = (scene, key) => scene.textures.get(key).customData.hd ?? 1;
