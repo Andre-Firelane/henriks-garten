@@ -642,7 +642,6 @@ const TOOL_SWITCH_LOCK = 2500; // Millisekunden nach dem Aufheben, in denen man 
 const TRAP_REARM_DIST = 90; // so weit muss man sich von einer ausgelegten Falle entfernen, bevor man sie wieder aufheben kann
 const TUT_POINTER = '<span class="chest-pointer tut-pointer">▼</span>'; // roter Pfeil in Tafeln (Tutorial, wie im Regal)
 const MARKER_MARGIN = 34; // Abstand der Fallen-Hinweise vom Bildschirmrand (CSS-Pixel)
-
 // Spawner: wilde Tiere leben eine Weile, dann verschwinden sie, und neue kommen nach (siehe spawn in levels.js)
 const LIFETIME = [90, 240]; // Sekunden, die ein wildes Tier bleibt (zufällig)
 const SPAWN_INTERVAL = [5, 12]; // so oft schaut der Spawner, ob Tiere fehlen
@@ -7023,13 +7022,8 @@ export default class GardenScene extends Phaser.Scene {
     const W = this.scale.width * z;
     const H = this.scale.height * z;
     const top = Math.max(MARKER_MARGIN, document.getElementById('top-bar').getBoundingClientRect().bottom + 26);
-    // links oben stehen Event, Mavis Aufgabe und die Wunschkarten: dort rutscht ein Hinweis darunter
-    let stack = null;
-    for (const el of [this.eventBanner, this.questCard, this.wishCards]) {
-      const r = el?.getBoundingClientRect();
-      if (!r?.width) continue;
-      stack = { right: Math.max(stack?.right ?? 0, r.right), bottom: Math.max(stack?.bottom ?? 0, r.bottom) };
-    }
+    // (Fenster wie Mavis Blase, Meldungen oder die Karten links oben dürfen einen Hinweis verdecken: er weicht ihnen nicht
+    // aus, sonst springt er an ihrer Kante hin und her)
     // Hinweise auf ausgelegte Fallen nur im Wald (dort gibt es die Falle); woanders keine
     const traps = LEVEL_ID === 'forest' ? game.traps : [];
     // dazu Pfeile zu Schatzkisten (Glücksbringer Kisten-Kompass) und zum seltenen Tier aus einer Kiste
@@ -7081,8 +7075,7 @@ export default class GardenScene extends Phaser.Scene {
       const ky = (dy > 0 ? H - MARKER_MARGIN - H / 2 : top - H / 2) / dy;
       const k = Math.min(kx, ky);
       const mx = W / 2 + dx * k;
-      let my = H / 2 + dy * k;
-      if (stack && mx < stack.right + MARKER_MARGIN && my < stack.bottom + MARKER_MARGIN) my = stack.bottom + MARKER_MARGIN;
+      const my = H / 2 + dy * k;
       el.style.left = `${mx}px`;
       el.style.top = `${my}px`;
       el.querySelector('.pointer').style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
